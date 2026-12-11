@@ -238,6 +238,23 @@ jobs:
           disable-animations: true
           script: bash tests/qemu-continuous-session.sh qemu-apk/app-debug.apk qemu-continuous
 
+      - name: Exercise the native Maskit slider and observe display pixels
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: python3 tests/qemu-maskit.py qemu-apk/app-debug.apk qemu-maskit
+
+      - name: Retain the Maskit session and decoded-image evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: indras-pearls-maskit-session-${{ github.run_id }}
+          path: qemu-maskit/
+          if-no-files-found: ignore
+
       - name: Publish emulator-accepted interactive APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -248,6 +265,7 @@ jobs:
             qemu-original-traces/results.tsv
             qemu-continuous/status.tsv
             qemu-continuous/latency.tsv
+            qemu-maskit/result.tsv
           if-no-files-found: error
 
       - name: Retain trace-control evidence
@@ -296,18 +314,12 @@ jobs:
           path: .ai-ci-charcoal
           persist-credentials: false
 
-      - name: Download pinned modified Grease runtime
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - name: Build the pinned Grease runtime and verify charcoal copies
+        id: charcoal
+        uses: isomorphisms/ai-ci/.github/actions/charcoal-vendor@43e295b869ce0e004ff7ad245712de228cddf5a9
         with:
-          repository: dilapidated-shed/grease
-          run-id: 41253994123
-          artifact-ids: 13062637698
-          merge-multiple: true
-          github-token: ${{ github.token }}
-          path: grease
-
-      - name: Qualify canonical Grease entrypoint
-        uses: ./.ai-ci-charcoal/.github/actions/charcoal-grease
+          header: '-'
+          resources: ${{ github.workspace }}/android/app/src/main/res
 
       - name: Install decoded RGB comparison utility
         run: |
@@ -330,7 +342,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash tests/qemu-charcoal-modes.sh qemu-apk/app-debug.apk charcoal-modes ${{ matrix.api }} "$GITHUB_WORKSPACE/grease/bin/grease" "$GITHUB_WORKSPACE/.ai-ci-charcoal/charcoal/admit-system-mode.grease"
+          script: bash tests/qemu-charcoal-modes.sh qemu-apk/app-debug.apk charcoal-modes ${{ matrix.api }} "${{ steps.charcoal.outputs.grease }}" "$GITHUB_WORKSPACE/.ai-ci-charcoal/charcoal/admit-system-mode.grease"
 
       - name: Retain API-specific mode/rotation/gesture receipts
         if: always()
