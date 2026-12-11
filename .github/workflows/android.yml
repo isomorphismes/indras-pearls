@@ -238,7 +238,7 @@ jobs:
           disable-animations: true
           script: bash tests/qemu-continuous-session.sh qemu-apk/app-debug.apk qemu-continuous
 
-      - name: Exercise the native Maskit slider and observe display pixels
+      - name: Exercise the Maskit and Schottky views and observe display pixels
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 35

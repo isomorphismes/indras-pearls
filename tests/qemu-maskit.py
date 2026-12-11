@@ -53,6 +53,36 @@ def tap(x, y):
     adb("shell", "input", "touchscreen", "tap", str(x), str(y))
 
 
+def exercise_feedback(output, width, height):
+    size = min(max(height // 14, 38), 72, width // 9)
+    middle = width // 2
+    slider_y = height - height // 10 - 28
+
+    def capture(levels, sphere, scene, name, previous=None):
+        expected = (f"Schottky frame submitted: levels={levels} sphere={sphere} "
+                    f"scene={scene} size={width}x{height}")
+        wait_for(lambda: expected in logs(), f"no feedback submission for {name}")
+        path = output / f"feedback-{name}.png"
+
+        def show():
+            screenshot(path)
+            picture = visible_picture(path, width, height)
+            if len(set(picture)) < 16 or picture == previous:
+                return None
+            return picture
+
+        return wait_for(show, f"no changed feedback picture for {name}")
+
+    tap(middle, 14 + size + size // 2)
+    plane = capture(20, 0, 0, "twenty")
+    tap(24, slider_y)
+    two_levels = capture(2, 0, 0, "two", plane)
+    tap(width - 12 - size // 2, 8 + size // 2)
+    sphere = capture(2, 1, 0, "sphere", two_levels)
+    tap(12 + size // 2, 8 + size // 2)
+    _ = capture(2, 1, 1, "tangent", sphere)
+
+
 def test(apk, output):
     apk_digest = hashlib.sha256(apk.read_bytes()).hexdigest()
     (output / "apk-sha256.txt").write_text(f"{apk_digest}\n")
@@ -122,12 +152,13 @@ def test(apk, output):
         return visible_picture(output / "maskit-reopened.png", width, height) == baseline
 
     wait_for(maskit_shown_again, "reopened Maskit did not retain the last setting")
+    exercise_feedback(output, width, height)
     if adb("shell", "pidof", PACKAGE).strip() != pid:
         raise AssertionError("app restarted during the slider session")
     (output / "result.tsv").write_text(
         f"sequence\t0/100/0\nviewport\t{width}x{height}\n"
         f"differing_rgb_channels\t{differing_channels}\n"
-        "zero_return_rgb\tidentical\nprocess\tunchanged\n"
+        "zero_return_rgb\tidentical\nfeedback\t20/2/sphere/next\nprocess\tunchanged\n"
     )
 
 

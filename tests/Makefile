@@ -8,7 +8,7 @@ HOST_FLAGS = -std=c17 -Wall -Wextra -Werror -pedantic -O2 -I$(C_SOURCE_DIR)
 GLES_HOST_CPPFLAGS ?=
 GLES_HOST_LIBS ?= -lEGL -lGLESv2
 
-.PHONY: test arm-boundary test-maskit-gles
+.PHONY: test arm-boundary test-maskit-gles test-schottky-gles
 test: $(BUILD)/mobius-math $(BUILD)/original-kleinian $(BUILD)/original-trace-controls $(BUILD)/original-android-raster $(BUILD)/original-raster-worker $(BUILD)/parameter-controls.o $(BUILD)/maskit-scene
 	$(BUILD)/mobius-math
 	$(BUILD)/original-kleinian
@@ -43,6 +43,16 @@ test-maskit-gles: $(BUILD)/maskit-gles
 
 $(BUILD)/maskit-gles: $(C_SOURCE_DIR)/maskit_scene.c $(C_SOURCE_DIR)/maskit_renderer.c $(C_SOURCE_DIR)/maskit_view.c tests/maskit_gles_test.c $(HEADERS) | $(BUILD)
 	$(ICK) $(ICK_OPTIONS) $(HOST_FLAGS) -D_POSIX_C_SOURCE=200809L $(GLES_HOST_CPPFLAGS) $(filter %.c,$^) $(ICK_LINK_FLAGS) $(GLES_HOST_LIBS) -lm -pthread -o "$@"
+
+test-schottky-gles: $(BUILD)/schottky-feedback-gles $(BUILD)/schottky-display-gles
+	EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 $(BUILD)/schottky-feedback-gles
+	EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 $(BUILD)/schottky-display-gles
+
+$(BUILD)/schottky-feedback-gles: $(C_SOURCE_DIR)/schottky_feedback.c tests/schottky_feedback_gles_test.c $(HEADERS) | $(BUILD)
+	$(ICK) $(ICK_OPTIONS) $(HOST_FLAGS) $(GLES_HOST_CPPFLAGS) $(filter %.c,$^) $(ICK_LINK_FLAGS) $(GLES_HOST_LIBS) -lm -o "$@"
+
+$(BUILD)/schottky-display-gles: $(C_SOURCE_DIR)/schottky_feedback.c $(C_SOURCE_DIR)/schottky_display.c tests/schottky_display_gles_test.c $(HEADERS) | $(BUILD)
+	$(ICK) $(ICK_OPTIONS) $(HOST_FLAGS) $(GLES_HOST_CPPFLAGS) $(filter %.c,$^) $(ICK_LINK_FLAGS) $(GLES_HOST_LIBS) -lm -o "$@"
 
 
 # Built with the SAME qualified ICK host compiler as the mathematical suite.
