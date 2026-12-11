@@ -104,6 +104,14 @@ GLES shader. The largest difference in any one image was 229 of 148,225.
 These figures describe orbit decisions under the tested projection. Android
 uses its own colors and the physical C67 still needs to be measured.
 
+To repeat one WGSL comparison, run the built `maskit-gles` executable
+with an empty capture directory argument. Pass the May main bundle, the
+host replay classifier directory, the GLES capture directory and the case
+name to [`compare-maskit.mjs`](../tests/reference/compare-maskit.mjs). The
+cases are `opening`, `zero`, `half`, `one`, `shift`, `two` and `camera`.
+The comparator expects the `webgpu` 0.6.2 Node package and a Vulkan adapter.
+Use a fresh invocation per case.
+
 ## Remaining visual comparison
 
 Run the unmodified page with a WebGPU adapter. Reach the slider through the
