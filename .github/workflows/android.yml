@@ -314,18 +314,12 @@ jobs:
           path: .ai-ci-charcoal
           persist-credentials: false
 
-      - name: Download pinned modified Grease runtime
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - name: Build the pinned Grease runtime and verify charcoal copies
+        id: charcoal
+        uses: isomorphisms/ai-ci/.github/actions/charcoal-vendor@43e295b869ce0e004ff7ad245712de228cddf5a9
         with:
-          repository: dilapidated-shed/grease
-          run-id: 41253994123
-          artifact-ids: 13062637698
-          merge-multiple: true
-          github-token: ${{ github.token }}
-          path: grease
-
-      - name: Qualify canonical Grease entrypoint
-        uses: ./.ai-ci-charcoal/.github/actions/charcoal-grease
+          header: '-'
+          resources: ${{ github.workspace }}/android/app/src/main/res
 
       - name: Install decoded RGB comparison utility
         run: |
@@ -348,7 +342,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash tests/qemu-charcoal-modes.sh qemu-apk/app-debug.apk charcoal-modes ${{ matrix.api }} "$GITHUB_WORKSPACE/grease/bin/grease" "$GITHUB_WORKSPACE/.ai-ci-charcoal/charcoal/admit-system-mode.grease"
+          script: bash tests/qemu-charcoal-modes.sh qemu-apk/app-debug.apk charcoal-modes ${{ matrix.api }} "${{ steps.charcoal.outputs.grease }}" "$GITHUB_WORKSPACE/.ai-ci-charcoal/charcoal/admit-system-mode.grease"
 
       - name: Retain API-specific mode/rotation/gesture receipts
         if: always()
