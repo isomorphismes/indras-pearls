@@ -41,8 +41,8 @@ $(BUILD)/maskit-scene: $(C_SOURCE_DIR)/maskit_scene.c tests/maskit_scene_test.c 
 test-maskit-gles: $(BUILD)/maskit-gles
 	EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 $(BUILD)/maskit-gles
 
-$(BUILD)/maskit-gles: $(C_SOURCE_DIR)/maskit_scene.c $(C_SOURCE_DIR)/maskit_renderer.c tests/maskit_gles_test.c $(HEADERS) | $(BUILD)
-	$(ICK) $(ICK_OPTIONS) $(HOST_FLAGS) $(GLES_HOST_CPPFLAGS) $(filter %.c,$^) $(ICK_LINK_FLAGS) $(GLES_HOST_LIBS) -lm -o "$@"
+$(BUILD)/maskit-gles: $(C_SOURCE_DIR)/maskit_scene.c $(C_SOURCE_DIR)/maskit_renderer.c $(C_SOURCE_DIR)/maskit_view.c tests/maskit_gles_test.c $(HEADERS) | $(BUILD)
+	$(ICK) $(ICK_OPTIONS) $(HOST_FLAGS) -D_POSIX_C_SOURCE=200809L $(GLES_HOST_CPPFLAGS) $(filter %.c,$^) $(ICK_LINK_FLAGS) $(GLES_HOST_LIBS) -lm -pthread -o "$@"
 
 
 # Built with the SAME qualified ICK host compiler as the mathematical suite.

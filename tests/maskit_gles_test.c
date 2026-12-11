@@ -1,11 +1,13 @@
 #include "maskit_renderer.h"
 #include "maskit_scene.h"
+#include "maskit_view.h"
 
 #include <EGL/egl.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define REQUIRE(expr) do { if (!(expr)) { \
     fprintf(stderr, "Check failed on line %d (%s)\n", __LINE__, #expr); \
@@ -72,6 +74,44 @@ static void save(const char *directory, const char *name) {
     REQUIRE(fclose(file) == 0);
 }
 
+static void wake_test_loop(void *ignored) {
+    (void)ignored;
+}
+
+static void wait_for_classifier(struct maskit_view *view) {
+    const struct timespec delay = {0, 5000000};
+    for (int attempt = 0; attempt < 400; ++attempt) {
+        if (maskit_view_has_update(view)) return;
+        (void)nanosleep(&delay, NULL);
+    }
+    REQUIRE(maskit_view_has_update(view));
+}
+
+static void check_view_updates(void) {
+    struct maskit_view view = {.active = true, .scale = 1.0f};
+    maskit_view_select(&view, 50, 501);
+    REQUIRE(maskit_view_open(&view, wake_test_loop, NULL));
+    wait_for_classifier(&view);
+    maskit_view_select(&view, 100, 1001);
+    maskit_view_select(&view, 150, 1501);
+    maskit_view_select(&view, 200, 2001);
+    int displayed = -1;
+    uint64_t input_ns = 0;
+    REQUIRE(maskit_view_draw(&view, N, TALL, &displayed, &input_ns));
+    REQUIRE(displayed == 50 && input_ns == 501);
+
+    wait_for_classifier(&view);
+    REQUIRE(maskit_view_draw(&view, N, TALL, &displayed, &input_ns));
+    REQUIRE(displayed == 200 && input_ns == 2001);
+
+    maskit_view_close(&view);
+    REQUIRE(maskit_view_open(&view, wake_test_loop, NULL));
+    wait_for_classifier(&view);
+    REQUIRE(maskit_view_draw(&view, N, TALL, &displayed, &input_ns));
+    REQUIRE(displayed == 200 && input_ns == 0);
+    maskit_view_close(&view);
+}
+
 int main(int argc, char **argv) {
     REQUIRE(argc == 1 || argc == 2);
     MaskitRenderer r;
@@ -129,7 +169,8 @@ int main(int argc, char **argv) {
     REQUIRE(!maskit_renderer_upload(&r, &scene));
     maskit_renderer_destroy(&r);
     REQUIRE(!maskit_renderer_draw(&r, N, N, 0, 0, 1, MASKIT_COLOR));
+    check_view_updates();
     close_context();
-    puts("PASS Maskit GLES projection, both shift signs, escape sides and steps, camera and portrait crop");
+    puts("PASS Maskit GLES projection, shift signs, escape, portrait crop and live classifier updates");
     return 0;
 }
