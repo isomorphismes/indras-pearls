@@ -1,5 +1,16 @@
 # Android original Kleinian renderer
 
+Tap **M** at the upper right to open the Maskit view. The bottom slider selects
+the real part of μ from 0 to 2 in steps of 0.01. The blue marker tracks the
+parameter currently displayed. The amber mark tracks an update that is still
+being computed. Drag the picture to move the camera, or pinch to zoom. Tap
+**M** again to return to the two-trace view.
+
+The Maskit branch computes the cusped classifier in C and runs the orbit in
+GLSL ES. The two-trace view uses the Gulotta pipeline described below.
+See [the Maskit reference](../notes/maskit-reference.md) for the deployed
+source and numerical comparison.
+
 The current application renders the restored algorithm from
 `isomorphismes/kleinian-groups@117dc5f34353e98cfae2f12bf386db5862110d92`.
 `original_kleinian.c` builds the points and raster; `original_texture_renderer.c`

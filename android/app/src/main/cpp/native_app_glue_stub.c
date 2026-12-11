@@ -9,6 +9,7 @@
 #include <GLES3/gl3.h>
 
 #include <stdbool.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +20,7 @@
 #include "original_raster_worker.h"
 #include "original_texture_renderer.h"
 #include "original_trace_controls.h"
+#include "maskit_view.h"
 
 #define LOG_TAG "IndrasPearls"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
@@ -37,7 +39,14 @@ struct engine {
     struct original_texture_renderer renderer;
     struct original_trace_controls trace_controls;
     struct original_raster_worker raster;
+    struct maskit_view maskit;
     int32_t active_pointer_id;
+    int32_t pinch_pointer_id;
+    bool dragging_slider;
+    bool refresh_original_size;
+    float last_x;
+    float last_y;
+    float last_span;
     uint64_t next_frame_ns;
     uint64_t callback_samples_us[INPUT_SAMPLE_COUNT];
     size_t callback_samples_count;
@@ -267,6 +276,7 @@ static bool initialize_display(struct engine *engine) {
         terminate_display(engine);
         return false;
     }
+    engine->refresh_original_size = false;
     engine->dirty = true;
     engine->next_frame_ns = 0;
     LOGI("GLES original-raster renderer ready: %s / %s",
@@ -279,6 +289,7 @@ static void terminate_display(struct engine *engine) {
     /* Stop the worker before releasing its wake context or the EGL context. */
     original_raster_worker_stop(&engine->raster);
     if (engine->display == EGL_NO_DISPLAY) return;
+    maskit_view_close(&engine->maskit);
     terminate_original_texture_renderer(&engine->renderer);
     eglMakeCurrent(engine->display, EGL_NO_SURFACE, EGL_NO_SURFACE,
                    EGL_NO_CONTEXT);
@@ -292,6 +303,8 @@ static void terminate_display(struct engine *engine) {
     engine->context = EGL_NO_CONTEXT;
     engine->width = engine->height = 0;
     engine->active_pointer_id = -1;
+    engine->pinch_pointer_id = -1;
+    engine->dragging_slider = false;
     end_original_trace_drag(&engine->trace_controls);
 }
 
@@ -306,12 +319,39 @@ static void draw_frame(struct engine *engine) {
                     EGL_HEIGHT, &engine->height);
     if (engine->width <= 0 || engine->height <= 0) return;
     if (engine->width != old_width || engine->height != old_height) {
-        if (!restart_raster_worker(engine)) return;
         engine->active_pointer_id = -1;
+        engine->pinch_pointer_id = -1;
+        engine->dragging_slider = false;
         end_original_trace_drag(&engine->trace_controls);
+        engine->refresh_original_size = true;
         LOGI("raster viewport rebuilt for %dx%d", engine->width, engine->height);
     }
 
+    if (engine->maskit.active) {
+        if (engine->maskit.loader == NULL && !engine->maskit.failed &&
+            !maskit_view_open(&engine->maskit, wake_native_loop, engine)) {
+            engine->maskit.failed = true;
+            LOGE("could not initialize Maskit view");
+        }
+        int shown = -1;
+        uint64_t input_ns = 0;
+        const bool changed = maskit_view_draw(
+            &engine->maskit, engine->width, engine->height, &shown, &input_ns);
+        if (!eglSwapBuffers(engine->display, engine->surface)) {
+            LOGE("Maskit swap failed: 0x%x", eglGetError());
+        } else if (changed) {
+            LOGI("Maskit frame submitted: slider_index=%d size=%dx%d input_to_swap_ms=%.3f",
+                 shown, engine->width, engine->height, input_ns == 0 ? 0.0 :
+                 (double)(monotonic_ns() - input_ns) * 1.0e-6);
+        }
+        engine->dirty = false;
+        return;
+    }
+
+    if (engine->refresh_original_size) {
+        engine->refresh_original_size = false;
+        if (!restart_raster_worker(engine)) return;
+    }
     struct original_raster_result result = {0};
     const bool uploaded = original_raster_worker_consume(
         &engine->raster, upload_worker_frame, engine, &result);
@@ -333,6 +373,7 @@ static void draw_frame(struct engine *engine) {
     draw_original_texture(&engine->renderer, &engine->trace_controls,
                           engine->width, engine->height);
     probe_original_frame(engine);
+    maskit_view_draw_switch(false, engine->width, engine->height);
     if (!eglSwapBuffers(engine->display, engine->surface)) {
         LOGE("eglSwapBuffers failed: 0x%x", eglGetError());
     } else if (uploaded && result.input_ns != 0) {
@@ -367,6 +408,109 @@ static void input_position(const struct engine *e, const AInputEvent *event,
     }
 }
 
+static size_t action_pointer_index(int32_t action) {
+    return (size_t)((action & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK)
+                      >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT);
+}
+
+static void move_maskit_camera(struct engine *e, float x, float y) {
+    const float reference = 0.5f * (float)(e->width < e->height
+        ? e->width : e->height);
+    float drag_x = e->maskit.drag_x + (x - e->last_x) ÷ reference;
+    float drag_y = e->maskit.drag_y + (y - e->last_y) ÷ reference;
+    const float magnitude = hypotf(drag_x, drag_y);
+    if (magnitude >= 0.985f) {
+        const float shrink = 0.985f ÷ magnitude;
+        drag_x *= shrink;
+        drag_y *= shrink;
+    }
+    e->maskit.drag_x = drag_x;
+    e->maskit.drag_y = drag_y;
+    e->last_x = x;
+    e->last_y = y;
+}
+
+static int32_t handle_maskit_input(struct engine *e, const AInputEvent *event,
+                                   int32_t action, int32_t masked,
+                                   size_t count, uint64_t started_ns) {
+    const int primary = pointer_index_for_id(event, e->active_pointer_id);
+    if (masked == AMOTION_EVENT_ACTION_DOWN && count != 0) {
+        input_position(e, event, 0, &e->last_x, &e->last_y);
+        e->active_pointer_id = AMotionEvent_getPointerId(event, 0);
+        e->pinch_pointer_id = -1;
+        e->dragging_slider = maskit_view_slider_hit(e->last_y, e->height);
+        if (e->dragging_slider) {
+            maskit_view_select(&e->maskit,
+                maskit_view_slider_index(e->last_x, e->width), started_ns);
+        }
+    } else if (masked == AMOTION_EVENT_ACTION_POINTER_DOWN &&
+               primary >= 0 && !e->dragging_slider && e->pinch_pointer_id < 0) {
+        const size_t index = action_pointer_index(action);
+        if (index >= count) return 0;
+        float primary_x, primary_y, second_x, second_y;
+        input_position(e, event, (size_t)primary, &primary_x, &primary_y);
+        input_position(e, event, index, &second_x, &second_y);
+        e->last_span = hypotf(primary_x - second_x, primary_y - second_y);
+        e->pinch_pointer_id = AMotionEvent_getPointerId(event, index);
+    } else if (masked == AMOTION_EVENT_ACTION_MOVE && primary >= 0) {
+        float x, y;
+        input_position(e, event, (size_t)primary, &x, &y);
+        if (e->dragging_slider) {
+            maskit_view_select(&e->maskit,
+                maskit_view_slider_index(x, e->width), started_ns);
+        } else {
+            const int second = pointer_index_for_id(event, e->pinch_pointer_id);
+            if (second >= 0) {
+                float second_x, second_y;
+                input_position(e, event, (size_t)second, &second_x, &second_y);
+                const float span = hypotf(x - second_x, y - second_y);
+                if (span >= 4.0f && e->last_span >= 4.0f) {
+                    const float scale = e->maskit.scale * (e->last_span ÷ span);
+                    e->maskit.scale = fminf(8.0f, fmaxf(0.125f, scale));
+                }
+                e->last_span = span;
+            } else {
+                move_maskit_camera(e, x, y);
+            }
+        }
+    } else if (masked == AMOTION_EVENT_ACTION_UP ||
+               masked == AMOTION_EVENT_ACTION_POINTER_UP) {
+        const size_t index = action_pointer_index(action);
+        if (index >= count) return 0;
+        const int32_t released = AMotionEvent_getPointerId(event, index);
+        if (released == e->active_pointer_id) {
+            if (e->dragging_slider) {
+                float x, y;
+                input_position(e, event, index, &x, &y);
+                maskit_view_select(&e->maskit,
+                    maskit_view_slider_index(x, e->width), started_ns);
+            }
+            e->active_pointer_id = e->pinch_pointer_id;
+            e->pinch_pointer_id = -1;
+            e->dragging_slider = false;
+            const int remaining = pointer_index_for_id(event, e->active_pointer_id);
+            if (remaining >= 0) {
+                input_position(e, event, (size_t)remaining, &e->last_x, &e->last_y);
+            }
+        } else if (released == e->pinch_pointer_id) {
+            e->pinch_pointer_id = -1;
+            if (primary >= 0) {
+                input_position(e, event, (size_t)primary, &e->last_x, &e->last_y);
+            }
+        }
+    } else if (masked == AMOTION_EVENT_ACTION_CANCEL) {
+        e->active_pointer_id = -1;
+        e->pinch_pointer_id = -1;
+        e->dragging_slider = false;
+    } else {
+        return 0;
+    }
+    e->dirty = true;
+    record_input_latency(e, monotonic_ns() - started_ns,
+        masked == AMOTION_EVENT_ACTION_UP || masked == AMOTION_EVENT_ACTION_CANCEL);
+    return 1;
+}
+
 static int32_t handle_input(struct android_app *app, AInputEvent *event) {
     struct engine *e = app->userData;
     if (AInputEvent_getType(event) != AINPUT_EVENT_TYPE_MOTION ||
@@ -375,6 +519,23 @@ static int32_t handle_input(struct android_app *app, AInputEvent *event) {
     const int32_t action = AMotionEvent_getAction(event);
     const int32_t masked = action & AMOTION_EVENT_ACTION_MASK;
     const size_t count = AMotionEvent_getPointerCount(event);
+    if (masked == AMOTION_EVENT_ACTION_DOWN && count != 0) {
+        float x, y;
+        input_position(e, event, 0, &x, &y);
+        if (maskit_view_switch_hit(x, y, e->width, e->height)) {
+            e->active_pointer_id = -1;
+            e->pinch_pointer_id = -1;
+            e->dragging_slider = false;
+            end_original_trace_drag(&e->trace_controls);
+            e->maskit.active = !e->maskit.active;
+            if (e->maskit.loader == NULL) e->maskit.failed = false;
+            e->dirty = true;
+            return 1;
+        }
+    }
+    if (e->maskit.active) {
+        return handle_maskit_input(e, event, action, masked, count, started_ns);
+    }
     bool handled = false;
     bool changed = false;
     int selected = e->trace_controls.active_index;
@@ -479,6 +640,9 @@ void android_main(struct android_app *app) {
     engine.surface = EGL_NO_SURFACE;
     engine.context = EGL_NO_CONTEXT;
     engine.active_pointer_id = -1;
+    engine.pinch_pointer_id = -1;
+    engine.maskit.scale = 1.0f;
+    engine.maskit.displayed = -1;
     initialize_original_trace_controls(&engine.trace_controls);
     engine.dirty = true;
     app->userData = &engine;
@@ -489,7 +653,9 @@ void android_main(struct android_app *app) {
     while (true) {
         const uint64_t now = monotonic_ns();
         int timeout = -1;
-        if (engine.dirty || original_raster_worker_has_ready(&engine.raster)) {
+        if (engine.dirty || (engine.maskit.active
+            ? maskit_view_has_update(&engine.maskit)
+            : original_raster_worker_has_ready(&engine.raster))) {
             if (engine.next_frame_ns <= now) timeout = 0;
             else {
                 const uint64_t wait_ns = engine.next_frame_ns - now;
@@ -507,7 +673,8 @@ void android_main(struct android_app *app) {
             terminate_display(&engine);
             return;
         }
-        if (original_raster_worker_has_ready(&engine.raster))
+        if (engine.maskit.active ? maskit_view_has_update(&engine.maskit)
+                                 : original_raster_worker_has_ready(&engine.raster))
             engine.dirty = true;
         if (engine.dirty && engine.display != EGL_NO_DISPLAY &&
             monotonic_ns() >= engine.next_frame_ns) {

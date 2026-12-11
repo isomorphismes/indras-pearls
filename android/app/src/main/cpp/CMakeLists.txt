@@ -21,6 +21,9 @@ set(OWNED_C_SOURCES
     original_trace_controls.c
     original_android_raster.c
     original_raster_worker.c
+    maskit_scene.c
+    maskit_renderer.c
+    maskit_view.c
     native_app_glue_stub.c
 )
 
