@@ -21,6 +21,7 @@
 #include "original_texture_renderer.h"
 #include "original_trace_controls.h"
 #include "maskit_view.h"
+#include "schottky_view.h"
 
 #define LOG_TAG "IndrasPearls"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
@@ -40,6 +41,7 @@ struct engine {
     struct original_trace_controls trace_controls;
     struct original_raster_worker raster;
     struct maskit_view maskit;
+    struct schottky_view schottky;
     int32_t active_pointer_id;
     int32_t pinch_pointer_id;
     bool dragging_slider;
@@ -290,6 +292,7 @@ static void terminate_display(struct engine *engine) {
     original_raster_worker_stop(&engine->raster);
     if (engine->display == EGL_NO_DISPLAY) return;
     maskit_view_close(&engine->maskit);
+    schottky_view_release(&engine->schottky);
     terminate_original_texture_renderer(&engine->renderer);
     eglMakeCurrent(engine->display, EGL_NO_SURFACE, EGL_NO_SURFACE,
                    EGL_NO_CONTEXT);
@@ -337,6 +340,7 @@ static void draw_frame(struct engine *engine) {
         uint64_t input_ns = 0;
         const bool changed = maskit_view_draw(
             &engine->maskit, engine->width, engine->height, &shown, &input_ns);
+        schottky_view_buttons(false, false, engine->width, engine->height);
         if (!eglSwapBuffers(engine->display, engine->surface)) {
             LOGE("Maskit swap failed: 0x%x", eglGetError());
         } else if (changed) {
@@ -345,6 +349,22 @@ static void draw_frame(struct engine *engine) {
                  (double)(monotonic_ns() - input_ns) * 1.0e-6);
         }
         engine->dirty = false;
+        return;
+    }
+
+    if (engine->schottky.active) {
+        const bool shown = schottky_view_draw(
+            &engine->schottky, engine->width, engine->height);
+        maskit_view_draw_switch(false, engine->width, engine->height);
+        if (!eglSwapBuffers(engine->display, engine->surface)) {
+            LOGE("Schottky swap failed: 0x%x", eglGetError());
+        } else if (shown && !schottky_view_pending(&engine->schottky)) {
+            LOGI("Schottky frame submitted: levels=%u sphere=%d scene=%u size=%dx%d",
+                 engine->schottky.rendered_levels, engine->schottky.camera.sphere,
+                 engine->schottky.scene_index,
+                 engine->width, engine->height);
+        }
+        engine->dirty = schottky_view_pending(&engine->schottky);
         return;
     }
 
@@ -374,6 +394,7 @@ static void draw_frame(struct engine *engine) {
                           engine->width, engine->height);
     probe_original_frame(engine);
     maskit_view_draw_switch(false, engine->width, engine->height);
+    schottky_view_buttons(false, false, engine->width, engine->height);
     if (!eglSwapBuffers(engine->display, engine->surface)) {
         LOGE("eglSwapBuffers failed: 0x%x", eglGetError());
     } else if (uploaded && result.input_ns != 0) {
@@ -413,11 +434,26 @@ static size_t action_pointer_index(int32_t action) {
                       >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT);
 }
 
-static void move_maskit_camera(struct engine *e, float x, float y) {
+static void move_camera(struct engine *e, float x, float y) {
     const float reference = 0.5f * (float)(e->width < e->height
         ? e->width : e->height);
-    float drag_x = e->maskit.drag_x + (x - e->last_x) ÷ reference;
-    float drag_y = e->maskit.drag_y + (y - e->last_y) ÷ reference;
+    const float dx = (x - e->last_x) ÷ reference;
+    const float dy = (y - e->last_y) ÷ reference;
+    e->last_x = x;
+    e->last_y = y;
+    if (e->schottky.active) {
+        struct schottky_display_view *camera = &e->schottky.camera;
+        if (camera->sphere) {
+            camera->yaw = remainderf(camera->yaw + dx, 6.2831853f);
+            camera->pitch = remainderf(camera->pitch + dy, 6.2831853f);
+        } else {
+            camera->pan_x = fminf(4.0f, fmaxf(-4.0f, camera->pan_x - dx ÷ camera->zoom));
+            camera->pan_y = fminf(4.0f, fmaxf(-4.0f, camera->pan_y + dy ÷ camera->zoom));
+        }
+        return;
+    }
+    float drag_x = e->maskit.drag_x + dx;
+    float drag_y = e->maskit.drag_y + dy;
     const float magnitude = hypotf(drag_x, drag_y);
     if (magnitude >= 0.985f) {
         const float shrink = 0.985f ÷ magnitude;
@@ -426,22 +462,29 @@ static void move_maskit_camera(struct engine *e, float x, float y) {
     }
     e->maskit.drag_x = drag_x;
     e->maskit.drag_y = drag_y;
-    e->last_x = x;
-    e->last_y = y;
 }
 
-static int32_t handle_maskit_input(struct engine *e, const AInputEvent *event,
-                                   int32_t action, int32_t masked,
-                                   size_t count, uint64_t started_ns) {
+static void select_view_parameter(struct engine *e, float x, uint64_t input_ns) {
+    if (e->schottky.active) {
+        schottky_view_set_levels(&e->schottky, x, e->width);
+    } else {
+        maskit_view_select(&e->maskit, maskit_view_slider_index(x, e->width), input_ns);
+    }
+}
+
+static int32_t handle_view_input(struct engine *e, const AInputEvent *event,
+                                 int32_t action, int32_t masked,
+                                 size_t count, uint64_t started_ns) {
     const int primary = pointer_index_for_id(event, e->active_pointer_id);
     if (masked == AMOTION_EVENT_ACTION_DOWN && count != 0) {
         input_position(e, event, 0, &e->last_x, &e->last_y);
         e->active_pointer_id = AMotionEvent_getPointerId(event, 0);
         e->pinch_pointer_id = -1;
-        e->dragging_slider = maskit_view_slider_hit(e->last_y, e->height);
+        e->dragging_slider = e->schottky.active
+            ? schottky_view_slider_hit(e->last_y, e->height)
+            : maskit_view_slider_hit(e->last_y, e->height);
         if (e->dragging_slider) {
-            maskit_view_select(&e->maskit,
-                maskit_view_slider_index(e->last_x, e->width), started_ns);
+            select_view_parameter(e, e->last_x, started_ns);
         }
     } else if (masked == AMOTION_EVENT_ACTION_POINTER_DOWN &&
                primary >= 0 && !e->dragging_slider && e->pinch_pointer_id < 0) {
@@ -456,8 +499,7 @@ static int32_t handle_maskit_input(struct engine *e, const AInputEvent *event,
         float x, y;
         input_position(e, event, (size_t)primary, &x, &y);
         if (e->dragging_slider) {
-            maskit_view_select(&e->maskit,
-                maskit_view_slider_index(x, e->width), started_ns);
+            select_view_parameter(e, x, started_ns);
         } else {
             const int second = pointer_index_for_id(event, e->pinch_pointer_id);
             if (second >= 0) {
@@ -465,12 +507,17 @@ static int32_t handle_maskit_input(struct engine *e, const AInputEvent *event,
                 input_position(e, event, (size_t)second, &second_x, &second_y);
                 const float span = hypotf(x - second_x, y - second_y);
                 if (span >= 4.0f && e->last_span >= 4.0f) {
-                    const float scale = e->maskit.scale * (e->last_span ÷ span);
-                    e->maskit.scale = fminf(8.0f, fmaxf(0.125f, scale));
+                    if (e->schottky.active) {
+                        const float zoom = e->schottky.camera.zoom * (span ÷ e->last_span);
+                        e->schottky.camera.zoom = fminf(8.0f, fmaxf(0.125f, zoom));
+                    } else {
+                        const float scale = e->maskit.scale * (e->last_span ÷ span);
+                        e->maskit.scale = fminf(8.0f, fmaxf(0.125f, scale));
+                    }
                 }
                 e->last_span = span;
             } else {
-                move_maskit_camera(e, x, y);
+                move_camera(e, x, y);
             }
         }
     } else if (masked == AMOTION_EVENT_ACTION_UP ||
@@ -482,8 +529,7 @@ static int32_t handle_maskit_input(struct engine *e, const AInputEvent *event,
             if (e->dragging_slider) {
                 float x, y;
                 input_position(e, event, index, &x, &y);
-                maskit_view_select(&e->maskit,
-                    maskit_view_slider_index(x, e->width), started_ns);
+                select_view_parameter(e, x, started_ns);
             }
             e->active_pointer_id = e->pinch_pointer_id;
             e->pinch_pointer_id = -1;
@@ -528,13 +574,37 @@ static int32_t handle_input(struct android_app *app, AInputEvent *event) {
             e->dragging_slider = false;
             end_original_trace_drag(&e->trace_controls);
             e->maskit.active = !e->maskit.active;
+            e->schottky.active = false;
             if (e->maskit.loader == NULL) e->maskit.failed = false;
             e->dirty = true;
             return 1;
         }
+        if (schottky_view_button_hit(x, y, e->width, e->height)) {
+            e->active_pointer_id = -1;
+            e->pinch_pointer_id = -1;
+            e->dragging_slider = false;
+            end_original_trace_drag(&e->trace_controls);
+            e->schottky.active = !e->schottky.active;
+            e->schottky.failed = false;
+            e->maskit.active = false;
+            e->dirty = true;
+            return 1;
+        }
+        if (e->schottky.active &&
+            schottky_scene_button_hit(x, y, e->width, e->height)) {
+            schottky_view_next_scene(&e->schottky);
+            e->dirty = true;
+            return 1;
+        }
+        if (e->schottky.active &&
+            schottky_sphere_button_hit(x, y, e->width, e->height)) {
+            e->schottky.camera.sphere = !e->schottky.camera.sphere;
+            e->dirty = true;
+            return 1;
+        }
     }
-    if (e->maskit.active) {
-        return handle_maskit_input(e, event, action, masked, count, started_ns);
+    if (e->maskit.active || e->schottky.active) {
+        return handle_view_input(e, event, action, masked, count, started_ns);
     }
     bool handled = false;
     bool changed = false;
@@ -632,6 +702,12 @@ static void handle_command(struct android_app *app, int32_t command) {
     }
 }
 
+static bool picture_update_pending(struct engine *engine) {
+    if (engine->schottky.active) return schottky_view_pending(&engine->schottky);
+    if (engine->maskit.active) return maskit_view_has_update(&engine->maskit);
+    return original_raster_worker_has_ready(&engine->raster);
+}
+
 void android_main(struct android_app *app) {
     struct engine engine;
     memset(&engine, 0, sizeof(engine));
@@ -643,6 +719,8 @@ void android_main(struct android_app *app) {
     engine.pinch_pointer_id = -1;
     engine.maskit.scale = 1.0f;
     engine.maskit.displayed = -1;
+    engine.schottky.target_levels = 20;
+    engine.schottky.camera.zoom = 1.0f;
     initialize_original_trace_controls(&engine.trace_controls);
     engine.dirty = true;
     app->userData = &engine;
@@ -653,9 +731,8 @@ void android_main(struct android_app *app) {
     while (true) {
         const uint64_t now = monotonic_ns();
         int timeout = -1;
-        if (engine.display != EGL_NO_DISPLAY && (engine.dirty || (engine.maskit.active
-            ? maskit_view_has_update(&engine.maskit)
-            : original_raster_worker_has_ready(&engine.raster)))) {
+        if (engine.display != EGL_NO_DISPLAY &&
+            (engine.dirty || picture_update_pending(&engine))) {
             if (engine.next_frame_ns <= now) timeout = 0;
             else {
                 const uint64_t wait_ns = engine.next_frame_ns - now;
@@ -673,8 +750,7 @@ void android_main(struct android_app *app) {
             terminate_display(&engine);
             return;
         }
-        if (engine.maskit.active ? maskit_view_has_update(&engine.maskit)
-                                 : original_raster_worker_has_ready(&engine.raster))
+        if (engine.display != EGL_NO_DISPLAY && picture_update_pending(&engine))
             engine.dirty = true;
         if (engine.dirty && engine.display != EGL_NO_DISPLAY &&
             monotonic_ns() >= engine.next_frame_ns) {
