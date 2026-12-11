@@ -21,7 +21,9 @@ struct maskit_loader {
     uint64_t serial;
     uint64_t processed;
     uint64_t input_ns;
+    uint64_t ready_input_ns;
     int requested;
+    int ready_index;
     bool ready;
     bool built;
     bool stop;
@@ -29,9 +31,8 @@ struct maskit_loader {
 
 static void *build_classifier(void *argument) {
     struct maskit_loader *loader = argument;
-    unsigned char *pixels = malloc(MASKIT_RGBA_CAPACITY);
+    unsigned char *pixels = NULL;
     pthread_mutex_lock(&loader->mutex);
-    loader->storage = pixels;
     while (!loader->stop) {
         if (loader->serial == loader->processed || loader->ready) {
             pthread_cond_wait(&loader->changed, &loader->mutex);
@@ -39,17 +40,22 @@ static void *build_classifier(void *argument) {
         }
         const uint64_t serial = loader->serial;
         const int requested = loader->requested;
+        const uint64_t input_ns = loader->input_ns;
         pthread_mutex_unlock(&loader->mutex);
 
+        if (pixels == NULL) pixels = malloc(MASKIT_RGBA_CAPACITY);
         struct maskit_scene scene = {0};
         const bool built = pixels != NULL &&
             maskit_scene_slider(&scene, requested, pixels, MASKIT_RGBA_CAPACITY);
 
         pthread_mutex_lock(&loader->mutex);
+        loader->storage = pixels;
         loader->processed = serial;
-        if (!loader->stop && serial == loader->serial) {
+        if (!loader->stop) {
             loader->scene = scene;
             loader->built = built;
+            loader->ready_input_ns = input_ns;
+            loader->ready_index = requested;
             loader->ready = true;
             loader->wake(loader->wake_context);
         }
@@ -91,7 +97,7 @@ bool maskit_view_open(struct maskit_view *view, void (*wake)(void *), void *cont
     view->requested = -1;
     view->displayed = -1;
     view->failed = false;
-    maskit_view_select(view, initial, 0);
+    maskit_view_select(view, initial, view->requested_input_ns);
     return true;
 }
 
@@ -112,6 +118,8 @@ void maskit_view_close(struct maskit_view *view) {
     }
     view->texture_ready = false;
     view->displayed = -1;
+    view->failed = false;
+    view->requested_input_ns = 0;
 }
 
 bool maskit_view_has_update(struct maskit_view *view) {
@@ -125,15 +133,16 @@ bool maskit_view_has_update(struct maskit_view *view) {
 
 void maskit_view_select(struct maskit_view *view, int index, uint64_t input_ns) {
     struct maskit_loader *loader = view->loader;
-    if (loader == NULL || index < 0 || index > MASKIT_SLIDER_MAX ||
+    if (index < 0 || index > MASKIT_SLIDER_MAX ||
         (view->requested == index && !view->failed)) return;
     view->requested = index;
+    view->requested_input_ns = input_ns;
     view->failed = false;
+    if (loader == NULL) return;
     pthread_mutex_lock(&loader->mutex);
     loader->requested = index;
     loader->input_ns = input_ns;
     ++loader->serial;
-    loader->ready = false;
     pthread_cond_signal(&loader->changed);
     pthread_mutex_unlock(&loader->mutex);
 }
@@ -146,19 +155,22 @@ static void fill(int x, int y, int width, int height,
     glClear(GL_COLOR_BUFFER_BIT);
 }
 
-static int switch_size(int height) {
+static int switch_size(int width, int height) {
     const int pixels = height ÷ 14;
-    return pixels < 38 ? 38 : pixels > 72 ? 72 : pixels;
+    const int preferred = pixels < 38 ? 38 : pixels > 72 ? 72 : pixels;
+    const int center_gap = width ÷ 9;
+    return preferred < center_gap ? preferred : center_gap;
 }
 
 bool maskit_view_switch_hit(float x, float y, int width, int height) {
-    const int size = switch_size(height);
-    return x >= width - 12 - size && x < width - 12 && y >= 8 && y < 8 + size;
+    const int size = switch_size(width, height);
+    const int left = (width - size) ÷ 2;
+    return x >= left && x < left + size && y >= 8 && y < 8 + size;
 }
 
 void maskit_view_draw_switch(bool maskit_active, int width, int height) {
-    const int size = switch_size(height);
-    const int left = width - 12 - size;
+    const int size = switch_size(width, height);
+    const int left = (width - size) ÷ 2;
     const int bottom = height - 8 - size;
     const int cell = size ÷ 9;
     const char *letter[5] = {"10001", "11011", "10101", "10001", "10001"};
@@ -175,8 +187,15 @@ void maskit_view_draw_switch(bool maskit_active, int width, int height) {
     glDisable(GL_SCISSOR_TEST);
 }
 
+static int slider_bottom_inset(int height) {
+    /* Android may place navigation over the NativeActivity surface. Keep
+     * the slider above the lower tenth rather than depend on the nav mode. */
+    return height ÷ 10;
+}
+
 bool maskit_view_slider_hit(float y, int height) {
-    return y >= height - SLIDER_HEIGHT;
+    const int top = height - slider_bottom_inset(height) - SLIDER_HEIGHT;
+    return y >= top && y < top + SLIDER_HEIGHT;
 }
 
 int maskit_view_slider_index(float x, int width) {
@@ -185,7 +204,7 @@ int maskit_view_slider_index(float x, int width) {
     return (int)roundf(fminf(1.0f, fmaxf(0.0f, fraction)) * MASKIT_SLIDER_MAX);
 }
 
-static void draw_slider(const struct maskit_view *view, int width) {
+static void draw_slider(const struct maskit_view *view, int width, int height) {
     static const unsigned char numbers[10][5] = {
         {7, 5, 5, 5, 7}, {2, 6, 2, 2, 7}, {7, 1, 7, 4, 7},
         {7, 1, 7, 1, 7}, {5, 5, 7, 1, 1}, {7, 4, 7, 1, 7},
@@ -193,21 +212,22 @@ static void draw_slider(const struct maskit_view *view, int width) {
         {7, 5, 7, 1, 7},
     };
     const int track = width - 2 * SLIDER_MARGIN;
+    const int bottom = slider_bottom_inset(height);
     const int requested_position =
         SLIDER_MARGIN + track * view->requested ÷ MASKIT_SLIDER_MAX;
     glEnable(GL_SCISSOR_TEST);
-    fill(0, 0, width, SLIDER_HEIGHT, 0.075f, 0.09f, 0.11f);
-    fill(SLIDER_MARGIN, 25, track, 2, 0.38f, 0.43f, 0.49f);
+    fill(0, bottom, width, SLIDER_HEIGHT, 0.075f, 0.09f, 0.11f);
+    fill(SLIDER_MARGIN, bottom + 25, track, 2, 0.38f, 0.43f, 0.49f);
     for (int tick = 0; tick <= 2; ++tick) {
-        fill(SLIDER_MARGIN + track * tick ÷ 2, 18, 1, 14, 0.48f, 0.54f, 0.61f);
+        fill(SLIDER_MARGIN + track * tick ÷ 2, bottom + 18, 1, 14, 0.48f, 0.54f, 0.61f);
     }
     if (view->displayed >= 0) {
         const int shown_position =
             SLIDER_MARGIN + track * view->displayed ÷ MASKIT_SLIDER_MAX;
-        fill(shown_position - 4, 20, 9, 12, 0.28f, 0.73f, 0.96f);
+        fill(shown_position - 4, bottom + 20, 9, 12, 0.28f, 0.73f, 0.96f);
     }
     if (view->displayed != view->requested || view->failed) {
-        fill(requested_position - 5, 33, 11, 3,
+        fill(requested_position - 5, bottom + 33, 11, 3,
              view->failed ? 0.95f : 0.91f, view->failed ? 0.25f : 0.68f, 0.23f);
     }
     const int digits[] = {
@@ -220,13 +240,13 @@ static void draw_slider(const struct maskit_view *view, int width) {
             unsigned char bits = numbers[digits[digit]][row];
             for (int column = 0; column < 3; ++column) {
                 if (bits & (4u >> column)) {
-                    fill(digit_x + 2 * column, 4 + 2 * (4 - row),
+                    fill(digit_x + 2 * column, bottom + 4 + 2 * (4 - row),
                          2, 2, 0.81f, 0.88f, 0.94f);
                 }
             }
         }
     }
-    fill(label_x + 8, 4, 2, 2, 0.81f, 0.88f, 0.94f);
+    fill(label_x + 8, bottom + 4, 2, 2, 0.81f, 0.88f, 0.94f);
     glDisable(GL_SCISSOR_TEST);
 }
 
@@ -241,9 +261,11 @@ bool maskit_view_draw(struct maskit_view *view, int width, int height,
             uploaded = loader->built &&
                 maskit_renderer_upload(&view->renderer, &loader->scene);
             if (uploaded) {
-                view->displayed = loader->requested;
-                *input_ns = loader->input_ns;
+                view->displayed = loader->ready_index;
+                *input_ns = loader->ready_input_ns;
                 *displayed_index = view->displayed;
+            } else {
+                view->displayed = -1;
             }
             view->texture_ready = uploaded;
             view->failed = !uploaded;
@@ -260,10 +282,11 @@ bool maskit_view_draw(struct maskit_view *view, int width, int height,
         if (view->texture_ready) {
             view->failed = true;
             view->texture_ready = false;
+            view->displayed = -1;
             uploaded = false;
         }
     }
-    draw_slider(view, width);
+    draw_slider(view, width, height);
     maskit_view_draw_switch(true, width, height);
     return uploaded;
 }

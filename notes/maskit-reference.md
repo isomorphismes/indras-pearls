@@ -84,6 +84,26 @@ requires the four texels under each bilinear sample to agree, exact branch
 decisions and absolute error at most 10⁻¹² for the short host calculations.
 This bound applies to the double-precision probes only.
 
+## Compare the Android calculation and shader
+
+Build the ICK test target `build/host/maskit-scene`. Pass the generated
+`sweep-all.jsonl` and the test executable to
+[`compare-maskit-map.cjs`](../tests/reference/compare-maskit-map.cjs). On the
+tested host, the native C core agreed on all 113,669 interior RGBA samples and
+all 201 fraction choices, dimensions and float32 bounds. The maximum error
+in the double-precision μ comparison was 4.45 × 10⁻¹⁶. Canvas and native
+antialiasing can differ near polygon edges.
+
+The optional `test-maskit-gles` make target runs the production shader in a
+surfaceless GLES context. The pinned May WGSL comparison executed the
+original shader on Dawn 0.6.2 with Mesa software Vulkan. It compared
+385 × 385 diagnostic images of escape side and iteration, with counts of
+14 or more grouped together. Across the opening, four slider positions
+and a dragged view, 522 of 889,350 pixels disagreed with the native Mesa
+GLES shader. The largest difference in any one image was 229 of 148,225.
+These figures describe orbit decisions under the tested projection. Android
+uses its own colors and the physical C67 still needs to be measured.
+
 ## Remaining visual comparison
 
 Run the unmodified page with a WebGPU adapter. Reach the slider through the

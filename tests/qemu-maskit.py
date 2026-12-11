@@ -84,7 +84,7 @@ def test(apk, output):
         def marker_present():
             screenshot(file)
             raw = run("convert", str(file), "-crop",
-                      f"1x1+{marker_x}+{height - 25}", "+repage",
+                      f"1x1+{marker_x}+{height - height // 10 - 25}", "+repage",
                       "-alpha", "off", "-depth", "8", "rgb:-")
             return (len(raw) == 3 and raw[0] < 100 and
                     160 < raw[1] < 210 and raw[2] > 224)
@@ -92,18 +92,36 @@ def test(apk, output):
         wait_for(marker_present, f"compositor did not present slider index {index}")
         return visible_picture(file, width, height)
 
-    tap(width - 30, 25)
+    tap(width // 2, 25)
     baseline = capture(0, "maskit-zero.png", 0)
     start_events = logs().count("Maskit frame submitted: slider_index=0 ")
-    tap(width // 2, height - 28)
+    tap(width // 2, height - height // 10 - 28)
     midpoint = capture(100, "maskit-midpoint.png", 0)
-    tap(24, height - 28)
+    tap(24, height - height // 10 - 28)
     returned = capture(0, "maskit-return.png", start_events)
     if not baseline or len(baseline) != len(midpoint) or returned != baseline:
         raise AssertionError("returning the slider to its first value changed the decoded picture")
     differing_channels = sum(a != b for a, b in zip(baseline, midpoint))
-    if differing_channels < len(baseline) // 200 or len(set(baseline)) < 16:
+    if (differing_channels < len(baseline) // 200 or len(set(baseline)) < 16
+            or len(set(midpoint)) < 16):
         raise AssertionError("blank or inert Maskit picture in the control-free rectangle")
+    tap(width // 2, 25)
+    # The next screenshot must show the original controls and point raster.
+    restored = output / "original-restored.png"
+
+    def original_shown():
+        screenshot(restored)
+        raw = visible_picture(restored, width, height)
+        return raw.count(b"\xff\xff\xff") > len(raw) // 12
+
+    wait_for(original_shown, "mode switch did not return to the original raster")
+    tap(width // 2, 25)
+
+    def maskit_shown_again():
+        screenshot(output / "maskit-reopened.png")
+        return visible_picture(output / "maskit-reopened.png", width, height) == baseline
+
+    wait_for(maskit_shown_again, "reopened Maskit did not retain the last setting")
     if adb("shell", "pidof", PACKAGE).strip() != pid:
         raise AssertionError("app restarted during the slider session")
     (output / "result.tsv").write_text(

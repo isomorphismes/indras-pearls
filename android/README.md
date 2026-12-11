@@ -1,6 +1,6 @@
 # Android original Kleinian renderer
 
-Tap **M** at the upper right to open the Maskit view. The bottom slider selects
+Tap **M** at the top to open the Maskit view. The bottom slider selects
 the real part of μ from 0 to 2 in steps of 0.01. The blue marker tracks the
 parameter currently displayed. The amber mark tracks an update that is still
 being computed. Drag the picture to move the camera, or pinch to zoom. Tap

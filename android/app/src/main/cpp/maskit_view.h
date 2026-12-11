@@ -17,6 +17,7 @@ struct maskit_view {
     bool failed;
     int requested;
     int displayed;
+    uint64_t requested_input_ns;
     float drag_x;
     float drag_y;
     float scale;

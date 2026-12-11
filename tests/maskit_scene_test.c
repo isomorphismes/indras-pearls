@@ -129,11 +129,65 @@ static void check_maps(uint8_t *rgba) {
     CHECK(!matches(&scene, refs[3].labels, false));
 }
 
-int main(void) {
+/* Optional broad replay. compare-maskit.cjs authenticates the independent
+ * fixture before passing its numeric records to this process. */
+static bool compare_grid(uint8_t *pixels) {
+    size_t tested = 0;
+    double worst_mu = 0.0;
+    for (int tick = 0; tick <= 200; ++tick) {
+        int i, p, q, width, height, count;
+        double x, y, bounds[4];
+        if (scanf("%d%d%d%lf%lf%d%d%lf%lf%lf%lf%d", &i, &p, &q, &x, &y, &width, &height,
+                  &bounds[0], &bounds[1], &bounds[2], &bounds[3], &count) != 12 ||
+            i != tick || count < 1 || count > 1024) return false;
+        struct maskit_scene scene;
+        double re, im;
+        int n, d;
+        if (!maskit_scene_parameter(tick, &n, &d, &re, &im) ||
+            !maskit_scene_slider(&scene, tick, pixels, MASKIT_RGBA_CAPACITY) ||
+            n != p || d != q || scene.p != p || scene.q != q ||
+            scene.width != width || scene.height != height ||
+            scene.mu_re != (float)x || scene.mu_im != (float)y ||
+            scene.shift != 2.0f) return false;
+        double distance = hypot(x - re, y - im);
+        if (!(distance < 1e-12)) return false;
+        if (distance > worst_mu) worst_mu = distance;
+        for (int k = 0; k < 4; ++k) {
+            if (scene.bbox[k] != (float)bounds[k]) {
+                fprintf(stderr, "Tick %d bound %d differs\n", tick, k);
+                return false;
+            }
+        }
+        for (int j = 0; j < count; ++j) {
+            int col, row, expected[4];
+            if (scanf("%d%d%d%d%d%d", &col, &row, &expected[0], &expected[1],
+                      &expected[2], &expected[3]) != 6 ||
+                col < 0 || row < 0 || col >= width || row >= height) return false;
+            const uint8_t *actual = scene.rgba + 4 * (row * width + col);
+            for (int k = 0; k < 4; ++k) {
+                if (actual[k] != expected[k]) {
+                    fprintf(stderr, "Tick %d (%d,%d) channel %d expected %d got %d\n",
+                            tick, col, row, k, expected[k], actual[k]);
+                    return false;
+                }
+            }
+            ++tested;
+        }
+    }
+    char extra;
+    if (tested != 113669 || scanf(" %c", &extra) != EOF || ferror(stdin)) return false;
+    printf("PASS 201 native maps, %zu interior texels, maximum mu error %.10g\n", tested, worst_mu);
+    return true;
+}
+
+int main(int argc, char **argv) {
+    bool grid = argc == 2 && strcmp(argv[1], "--compare-grid") == 0;
+    if (argc != 1 && !grid) return EXIT_FAILURE;
     check_parameters();
     uint8_t *pixels = malloc(MASKIT_RGBA_CAPACITY + 1);
     if (!pixels) return EXIT_FAILURE;
     check_maps(pixels);
+    if (grid) CHECK(compare_grid(pixels));
     free(pixels);
     if (failures) return EXIT_FAILURE;
     puts("PASS Maskit: 201 control positions, opening and six slider maps, reversed rows and shifts rejected");

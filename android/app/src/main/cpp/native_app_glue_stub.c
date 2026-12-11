@@ -653,9 +653,9 @@ void android_main(struct android_app *app) {
     while (true) {
         const uint64_t now = monotonic_ns();
         int timeout = -1;
-        if (engine.dirty || (engine.maskit.active
+        if (engine.display != EGL_NO_DISPLAY && (engine.dirty || (engine.maskit.active
             ? maskit_view_has_update(&engine.maskit)
-            : original_raster_worker_has_ready(&engine.raster))) {
+            : original_raster_worker_has_ready(&engine.raster)))) {
             if (engine.next_frame_ns <= now) timeout = 0;
             else {
                 const uint64_t wait_ns = engine.next_frame_ns - now;
