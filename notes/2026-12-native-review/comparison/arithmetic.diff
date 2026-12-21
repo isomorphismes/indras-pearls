@@ -1,0 +1,58 @@
+--- original_kleinian.c
++++ experimental.c
+@@ -70,15 +70,35 @@
+     if (scale == 0.0 || !isfinite(scale)) {
+         return c_make(ORIGINAL_KLEINIAN_NAN, ORIGINAL_KLEINIAN_NAN);
+     }
++#if EXP_DIV
++    /* Numerical probe for finite, small inputs ONLY. Unscaled squares may overflow. */
++    const double divisor = c_norm_sqr(denominator);
++    return c_make((numerator.re * denominator.re + numerator.im * denominator.im) ÷ divisor,
++                  (numerator.im * denominator.re - numerator.re * denominator.im) ÷ divisor);
++#else
+     const double dr = denominator.re ÷ scale;
+     const double di = denominator.im ÷ scale;
+     const double divisor = dr * dr + di * di;
+     const double nr = numerator.re ÷ scale;
+     const double ni = numerator.im ÷ scale;
+     return c_make((nr * dr + ni * di) ÷ divisor, (ni * dr - nr * di) ÷ divisor);
++#endif
+ }
+ 
+ static C c_sqrt(C value) {
++#if EXP_SQRT
++    if (value.im == 0.0) {
++        if (!signbit(value.re)) return c_make(sqrt(value.re), value.im);
++        return c_make(0.0, copysign(sqrt(-value.re), value.im));
++    }
++    if (value.re == 0.0) {
++        double a = sqrt(fabs(value.im) * 0.5);
++        return c_make(a, copysign(a, value.im));
++    }
++    double theta = atan2(value.im, value.re) * 0.5;
++    double r = sqrt(hypot(value.re, value.im));
++    return c_make(r * cos(theta), r * sin(theta));
++#else
+     const double magnitude = hypot(value.re, value.im);
+     if (magnitude == 0.0) {
+         return c_make(0.0, value.im);
+@@ -89,6 +109,7 @@
+         value.im
+     );
+     return c_make(re, im);
++#endif
+ }
+ 
+ static M m_identity(void) {
+@@ -244,7 +265,11 @@
+     if (denominator == 0.0 || !isfinite(denominator)) {
+         return false;
+     }
++#if EXP_CENTER
++    *center = c_make(-circle.hermitian.b.re ÷ denominator, -circle.hermitian.b.im ÷ denominator);
++#else
+     *center = c_scale(c_neg(circle.hermitian.b), 1.0 ÷ denominator);
++#endif
+     return c_finite(*center);
+ }
+ 

@@ -1,0 +1,112 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indra’s Pearls · Pixel comparison</title>
+<style>
+*{box-sizing:border-box}body{background:#101c24;color:#e9f0f3;font:16px/1.45 system-ui,sans-serif;margin:0}main{max-width:1120px;margin:auto;padding:24px clamp(14px,3vw,36px) 50px}
+h1,h2,p,figure{margin:0}h1{font:normal clamp(30px,4.4vw,50px)/1.2 Georgia,serif;letter-spacing:-.02em;margin:5px 0 9px}
+h2{font-size:21px;font-weight:550;margin:26px 0 6px}
+header,.tools,figcaption{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{font-size:12px;color:#83d8c8;letter-spacing:.13em;text-transform:uppercase;border-bottom:1px solid #394951;padding-bottom:12px;margin-bottom:18px}
+p{color:#b8cbd4;max-width:86ch}a{color:#8ee6d4}button,select{color:#eff3f6;background:#203441;border:1px solid #4c6473;border-radius:6px;font:inherit;padding:8px 12px;min-height:42px;max-width:100%}
+button{cursor:pointer}button[aria-pressed=true]{color:#0a252b;background:#8ee6d4;border-color:#8ee6d4}
+.tools{margin:21px 0 10px;justify-content:start}.tools label{color:#b8cbd4;font-size:14px}
+#facts,figcaption,small{font:13px/1.55 ui-monospace,monospace;color:#a8bfcb}figcaption{margin-bottom:6px}strong{color:white;font:600 16px system-ui}
+#grid,#screens{display:grid;gap:14px;align-items:start;margin:16px 0}
+#grid{grid-template-columns:repeat(3,minmax(0,1fr))}#screens{grid-template-columns:repeat(2,minmax(0,1fr));max-width:696px}
+canvas{display:block;background:white;width:100%;image-rendering:auto;outline:solid 1px #52646e}
+#delta{color:#8ee6d4;margin-top:8px;font-size:16px}#coords{font:13px/1.5 ui-monospace,monospace;color:#ffbd94;margin-top:6px;overflow-wrap:anywhere}
+details{margin-top:20px;border-top:1px solid #394951;padding-top:13px}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#bdd1d9}
+details p{margin-top:10px;font-size:14px}#msg{font-size:13px;letter-spacing:0;text-transform:none}#msg.bad{color:#ff967e}
+[hidden]{display:none!important}select{font-weight:500}button:disabled{opacity:.46;cursor:auto}button:hover:enabled,select:hover{border-color:#8ee6d4}
+@media(max-width:700px){#grid,#screens{gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}#grid figure:last-child{grid-column:1/-1;width:100%;max-width:400px;justify-self:center}figcaption{display:block}figcaption strong{display:block;font-size:15px}body{font-size:15px}main{padding-top:14px}#grid{margin-top:12px}select{width:100%}}
+</style>
+<main>
+<header>Indra’s Pearls <span id="msg" role="status">Loading the reference…</span></header>
+<h1>Where the points land</h1>
+<p>Gulotta’s original WebAssembly renders the first image here. The other two come from a native C run that fed the same points to both rasterizers.</p>
+<div class="tools"><label for="case">View</label><select id="case"></select><button id="crop" aria-pressed="true">Center crop</button><button id="mark" aria-pressed="false">Mark differences</button></div>
+<p id="facts"></p>
+<section id="grid">
+<figure><figcaption><strong>Rust / Wasm</strong>x × h + y</figcaption><canvas id="wasmView" aria-label="Live original web output"></canvas></figure>
+<figure><figcaption><strong>Historical C</strong>x × h + y</figcaption><canvas id="oldView" aria-label="Historical native pixels"></canvas></figure>
+<figure><figcaption><strong>Corrected C</strong>y × w + x</figcaption><canvas id="newView" aria-label="Row-major native pixels"></canvas></figure>
+</section>
+<p id="delta"></p><p id="coords"></p>
+<section id="archive"><h2>What Android displayed</h2>
+<p>Archived emulator screenshots from the two builds. The checks use all 320 columns and rows 160–479 to exclude controls and system bars.</p>
+<div id="screens"><figure><figcaption><strong>November 5</strong>ca38703</figcaption><canvas id="before" aria-label="Earlier emulator screenshot"></canvas></figure><figure><figcaption><strong>November 10</strong>733e766</figcaption><canvas id="after" aria-label="Recovery emulator screenshot"></canvas></figure></div>
+<p id="screenDelta"></p></section>
+<details><summary>How to read this comparison</summary>
+<p>The first two images follow the same indexing rule. The third changes only the C storage order. The live check reads every RGBA pixel before cropping or scaling. “Mark differences” highlights mismatches between the first two full frames in orange. The text gives their coordinates after both are put in row order. Turning off the crop reveals the complete buffers and Android UI.</p>
+<p>In the 3 × 2 example the four generated points occupy two pixels. Index 2 displays at (2,0) even though the intended point is (1,0). Index 3 displays at (0,1) instead of (1,1). The 10,000-point default fills all six pixels at that size and hides the mistake.</p>
+<p>The default corrected view has vertical symmetry. Try a drag to expose a second Y flip. Only the first five cases have archived display evidence. The emulator cannot establish responsiveness or explain the physical C67 exit.</p>
+<p><a href="https://github.com/dgulotta/dgulotta.github.io/tree/c6a3a4dd3af69e11318c0265508e526f857b0bf2/kleinian">Deployed Wasm</a> predates the <a href="https://github.com/isomorphismes/kleinian-groups/blob/117dc5f34353e98cfae2f12bf386db5862110d92/kleinian-web/src/lib.rs#L25-L39">Rust source pin</a>. Both native functions come from <a href="https://github.com/isomorphismes/indras-pearls/tree/733e76624887936e916a79fc6047ebe18ffcbd81/android/app/src/main/cpp">the recovery revision</a>. The mathematical core matches the <a href="https://github.com/isomorphismes/indras-pearls/commit/ca3870349994b2fa617c55a1879fb956b8f17711">earlier revision</a> byte for byte. <a href="https://philogb.github.io/page/indraspearls/">Belmonte’s WebGPU demo</a> uses different algorithms.</p>
+</details>
+<details><summary>Gulotta’s software license</summary><pre>@@MIT@@</pre></details>
+<noscript>Open in a browser with JavaScript, Canvas and WebAssembly enabled. The comparison runs offline.</noscript>
+</main>
+<script type="module">
+@@GLUE@@
+const cases=@@CASES@@;
+const byId=id=>document.getElementById(id), make=()=>document.createElement('canvas');
+const menu=byId('case'),crop=byId('crop'),mark=byId('mark'),msg=byId('msg');
+const names=['Default','A · right drag','B · right drag','A · downward drag','B · downward drag','Landscape','Odd portrait','Odd landscape','Original square','Four points','Four points','Sparse landscape','Sparse portrait'];
+const comma=n=>n.toLocaleString('en-US');
+function set(button,v){button.setAttribute('aria-pressed',String(v))}
+function active(button){return button.getAttribute('aria-pressed')==='true'}
+function showError(e){msg.className='bad';msg.textContent='Check failed · '+e.message;console.error(e)}
+async function fromPng(src,w,h){
+ const img=new Image();img.src='data:image/png;base64,'+src;await img.decode();
+ if(img.naturalWidth!==w||img.naturalHeight!==h)throw Error('unexpected image size');
+ const c=make();c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0);return c;
+}
+const read=c=>new Uint32Array(c.getContext('2d').getImageData(0,0,c.width,c.height).data.buffer);
+function place(id,c,y,h,stars=[]){
+ const v=byId(id);v.width=c.width;v.height=h;v.style.imageRendering=c.width<32?'pixelated':'auto';const ctx=v.getContext('2d');
+ ctx.drawImage(c,0,y,c.width,h,0,0,c.width,h);
+ if(active(mark))for(const i of stars){let xx=i%c.width,yy=Math.floor(i/c.width)-y;
+ if(yy<0||yy>=h)continue;ctx.strokeStyle='#e64d12';ctx.lineWidth=2;ctx.beginPath();ctx.arc(xx+.5,yy+.5,Math.max(3,c.width*.019),0,Math.PI*2);ctx.stroke()}
+}
+let runId=0;
+async function render(){
+ const run=++runId,s=cases[+menu.value],{w,h,request,n,tr,imgs,expect}=s;
+ msg.textContent='Rendering…';msg.className='';
+ const c=make();c.width=w;c.height=h;
+ draw(c.getContext('2d'),w,h,...tr,'oi',request);
+ const [old,row,left,right]=await Promise.all(imgs.map(x=>fromPng(x,w,h)));
+ if(run!==runId)return;
+ const raw=read(c),a=read(old),b=read(row),stars=[];let changes=0,ink=0;
+ for(let i=0;i<w*h;i++){
+   if(raw[i]!==a[i])stars.push(i);
+   if(a[i]!==b[i])changes++;
+   if(a[i]!==b[(i%h)*w+Math.floor(i/h)])throw Error('incorrect reordering');
+   if(a[i]===0xff000000)ink++;
+ }
+ crop.disabled=!left; const y=left&&active(crop)?h/4:0,shown=h-2*y;
+ place('wasmView',c,y,shown,stars);place('oldView',old,y,shown,stars);place('newView',row,y,shown);
+ byId('facts').textContent=w+' × '+h+' · '+comma(request)+' requested · '+comma(n)+' points · '+comma(ink)+' black C pixels'+(y?' · center half shown':' · full frame');
+ byId('delta').textContent='Full frame · Wasm and historical C differ at '+comma(stars.length)+' pixels. Reordering C changes '+comma(changes)+' pixels.';
+ byId('coords').textContent=stars.length?'Differing pixels in row order  '+stars.slice(0,8).map(i=>'('+Math.floor(i/h)+', '+i%h+')').join('  '):'';
+ byId('archive').hidden=!left;
+ const observed=[stars.length,changes];
+ if(left){
+   place('before',left,y,shown);place('after',right,y,shown);
+   const u=read(left),v=read(right);let l=0,r=0,bad=0,flip=0;
+   for(let i=w*h/4;i<3*w*h/4;i++){
+    l+=u[i]!==a[i];r+=v[i]!==b[i];bad+=v[i]!==a[i];flip+=v[i]!==b[(h-1-Math.floor(i/w))*w+i%w];
+   }
+   observed.push(l,r,bad,flip);
+   byId('screenDelta').textContent='Crop · '+l+' differences from historical C on November 5 and '+r+' from corrected C on November 10. The old layout misses '+comma(bad)+' pixels on November 10. '+(flip?'A second vertical flip misses '+comma(flip)+' pixels.':'This view is vertically symmetric. Select a drag to test the Y direction.');
+ }
+ if(observed.join()!==expect.join())throw Error('observed '+observed.join(', ')+' vs recorded '+expect.join(', '));
+ msg.textContent='Matches recorded comparison';
+ document.body.dataset.rendered=menu.value;
+}
+function refresh(){delete document.body.dataset.rendered;render().catch(showError)}
+try{
+ await __wbg_init(Uint8Array.from(atob('@@WASM@@'),c=>c.charCodeAt(0)));
+ cases.forEach(({w,h},i)=>menu.add(new Option(names[i]+' · '+w+' × '+h,i)));
+ menu.onchange=refresh;
+ for(const btn of [crop,mark])btn.onclick=()=>{set(btn,!active(btn));refresh()};
+ refresh();
+}catch(e){showError(e)}
+</script></html>

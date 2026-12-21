@@ -1,0 +1,14 @@
+case	w	h	request	points	wasm_black	c_black	wasm_vs_c	c_vs_row	wasm_reordered_vs_row	canvas_vs_screenshot	nov05_vs_c	nov05_vs_row	nov10_vs_c	nov10_vs_row	nov10_vs_yflip
+default	320	640	10000	10000	2806	2806	4	5600	4	0	0	4016	4016	0	0
+trace-a	320	640	10000	10000	2384	2384	0	4716	0	0	0	3356	3356	0	352
+trace-b	320	640	10000	10000	2306	2306	0	4592	0	0	0	3146	3146	0	1300
+trace-a-im	320	640	10000	10000	3786	3786	0	7500	0	0	0	4330	4330	0	1604
+trace-b-im	320	640	10000	10000	3252	3252	0	6388	0	0	0	4708	4708	0	3048
+wide	640	320	10000	10000	3070	3070	4	6104	4	0	NA	NA	NA	NA	NA
+odd-tall	317	509	10000	10000	2799	2799	2	5514	2	0	NA	NA	NA	NA	NA
+odd-wide	509	317	10000	10000	3086	3086	0	6076	0	0	NA	NA	NA	NA	NA
+square	800	800	10000	10000	5357	5357	6	9970	6	0	NA	NA	NA	NA	NA
+tiny	3	2	4	4	2	2	0	4	0	0	NA	NA	NA	NA	NA
+tiny-tall	2	3	4	4	3	3	0	4	0	0	NA	NA	NA	NA	NA
+sparse	17	9	7	8	8	8	0	14	0	0	NA	NA	NA	NA	NA
+sparse-tall	9	17	7	8	8	8	0	14	0	0	NA	NA	NA	NA	NA

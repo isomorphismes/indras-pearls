@@ -1,0 +1,12 @@
+11-10 16:47:11.908  2400  2440 I IndrasPearls: original input: action=0 selected=0 pointer_id=0 revision=238 callback_us=93504 size=320x640
+11-10 16:47:11.933  2400  2440 I IndrasPearls: input callback durations: count=238 median_us=6 p95_us=118 worst_us=93504
+11-10 16:48:00.991  2400  2440 I IndrasPearls: input callback durations: count=1632 median_us=5 p95_us=12 worst_us=13915
+11-10 16:48:01.119  2400  2440 I IndrasPearls: original frame submitted: revision=1633 input_to_swap_ms=128.265 (GPU submission, NOT verified visible presentation)
+state	PASS
+control_count	2
+duration_floor_seconds	60
+same_process_pid	2400
+number_of_drags	277
+control_free_changed_pixels	4362
+rotation	portrait-landscape-portrait
+max_reported_input_p95_us	1276

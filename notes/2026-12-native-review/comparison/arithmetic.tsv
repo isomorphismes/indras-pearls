@@ -1,0 +1,14 @@
+id	baseline	center	div	div_center	sqrt	sqrt_center	div_sqrt	div_sqrt_center
+default	4	4	0	0	4	4	0	0
+trace-a	0	0	0	0	0	0	0	0
+trace-b	0	0	0	0	0	0	0	0
+trace-a-im	0	0	0	0	0	0	0	0
+trace-b-im	0	0	0	0	0	0	0	0
+wide	4	4	0	0	4	4	0	0
+odd-tall	2	2	2	2	2	2	0	0
+odd-wide	0	0	0	0	0	0	0	0
+square	6	6	2	2	6	6	0	0
+tiny	0	0	0	0	0	0	0	0
+tiny-tall	0	0	0	0	0	0	0	0
+sparse	0	0	0	0	0	0	0	0
+sparse-tall	0	0	0	0	0	0	0	0
