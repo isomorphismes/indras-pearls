@@ -28,11 +28,11 @@ jobs:
         id: ick
       - name: Build and run the unchanged mathematics suites through ICK
         run: make -f tests/Makefile test ICK="${{ steps.ick.outputs.compiler }}" ICK_LINK_FLAGS="${{ steps.ick.outputs.link_flags }}"
-      - name: Exercise the Maskit renderer and superseded slider inputs
+      - name: Exercise the Maskit and Schottky renderers with software GLES
         run: |
           sudo apt-get update
           sudo apt-get install -y libegl-dev libgles-dev libgl1-mesa-dri
-          make -f tests/Makefile test-maskit-gles ICK="${{ steps.ick.outputs.compiler }}" ICK_LINK_FLAGS="${{ steps.ick.outputs.link_flags }}"
+          make -f tests/Makefile test-maskit-gles test-schottky-gles ICK="${{ steps.ick.outputs.compiler }}" ICK_LINK_FLAGS="${{ steps.ick.outputs.link_flags }}"
       - name: Check out the declared toolchain contract
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -264,7 +264,7 @@ jobs:
             /Lib/ithon_frontend.py
             /Lib/ithon_static.py
 
-      - name: Exercise the native Maskit slider and observe display pixels
+      - name: Exercise the Maskit and Schottky views and observe display pixels
         env:
           ITHON_CHECK_RECEIPT: ${{ github.workspace }}/qemu-maskit-checked.jsonl
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d

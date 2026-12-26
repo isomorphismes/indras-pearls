@@ -11,6 +11,14 @@ GLSL ES. The two-trace view uses the Gulotta pipeline described below.
 See [the Maskit reference](../notes/maskit-reference.md) for the deployed
 source and numerical comparison.
 
+Tap **F** below **M** to open the texture feedback view. Tap its numbered
+button to cycle through six reference settings. The slider selects 2 to 20
+feedback levels. The round button switches between the plane and sphere.
+Drag to pan the plane or rotate the sphere, and pinch to zoom.
+
+The Android atlas is 512 pixels square and uses an independent palette.
+The six settings are listed with their [actual WebGPU comparisons](../notes/schottky-feedback-families.md).
+
 The current application renders the restored algorithm from
 `isomorphismes/kleinian-groups@117dc5f34353e98cfae2f12bf386db5862110d92`.
 `original_kleinian.c` builds the points and raster; `original_texture_renderer.c`

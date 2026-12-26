@@ -24,6 +24,9 @@ set(OWNED_C_SOURCES
     maskit_scene.c
     maskit_renderer.c
     maskit_view.c
+    schottky_feedback.c
+    schottky_display.c
+    schottky_view.c
     native_app_glue_stub.c
 )
 

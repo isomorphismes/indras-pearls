@@ -1,6 +1,6 @@
 """Exercise the Maskit slider through Android touch and inspect displayed RGB."""
 
-from builtins import AssertionError, ValueError
+from builtins import AssertionError, ValueError, max, min
 from collections.abc import Callable
 import hashlib
 from pathlib import Path
@@ -52,6 +52,40 @@ def visible_picture(path ∈ Path, width ∈ int, height ∈ int) → bytes:
 
 def tap(x ∈ int, y ∈ int) → None:
     adb(["shell", "input", "touchscreen", "tap", str(x), str(y)])
+
+
+def exercise_feedback(output ∈ Path, width ∈ int, height ∈ int) → None:
+    size ∈ int ← min(max(height // 14, 38), 72, width // 9)
+    middle ← width // 2
+    slider_y ← height - height // 10 - 28
+
+    def capture(levels ∈ int, sphere ∈ int, scene ∈ int, name ∈ str,
+                previous ∈ bytes | None) → bytes:
+        expected ∈ str ← "Schottky frame submitted: levels={} sphere={} scene={} size={}x{}".format(
+            levels, sphere, scene, width, height)
+        wait_for(lambda: expected in logs(), "no feedback submission for " + name)
+        path ∈ Path ← output.joinpath("feedback-" + name + ".png")
+        accepted ∈ list[bytes] ← []
+
+        def show() → bool:
+            screenshot(path)
+            picture ← visible_picture(path, width, height)
+            if len(set(picture)) < 16 or picture == previous:
+                return False
+            accepted.append(picture)
+            return True
+
+        wait_for(show, "no changed feedback picture for " + name)
+        return accepted[0]
+
+    tap(middle, 14 + size + size // 2)
+    plane ← capture(20, 0, 0, "twenty", None)
+    tap(24, slider_y)
+    two_levels ← capture(2, 0, 0, "two", plane)
+    tap(width - 12 - size // 2, 8 + size // 2)
+    sphere ← capture(2, 1, 0, "sphere", two_levels)
+    tap(12 + size // 2, 8 + size // 2)
+    capture(2, 1, 1, "tangent", sphere)
 
 
 def test(apk ∈ Path, output ∈ Path) → None:
@@ -145,13 +179,14 @@ def test(apk ∈ Path, output ∈ Path) → None:
         return visible_picture(reopened, width, height) == baseline
 
     wait_for(maskit_shown_again, "reopened Maskit did not retain the last setting")
+    exercise_feedback(output, width, height)
     final_pid ∈ bytes ← adb(["shell", "pidof", PACKAGE]).strip()
     if final_pid != pid:
         raise AssertionError("app restarted during the slider session")
     output.joinpath("result.tsv").write_text(
         "sequence\t0/100/0\nviewport\t" + viewport + "\n"
         "differing_rgb_channels\t" + str(differing_channels) + "\n"
-        "zero_return_rgb\tidentical\nprocess\tunchanged\n"
+        "zero_return_rgb\tidentical\nfeedback\t20/2/sphere/next\nprocess\tunchanged\n"
     )
 
 
