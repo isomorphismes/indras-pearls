@@ -27,7 +27,8 @@ struct schottky_display {
 
 /* The viewport is centered on (pan_x, pan_y) in units of its half-width,
  * with zoom=1 covering the original square. The sphere uses the same
- * feedback texture and rotates its stereographic coordinates in radians.
+ * feedback texture and zoom. It ignores the saved plane offsets and
+ * rotates its stereographic coordinates in radians.
  * All calls require the current GLES 3 context. */
 bool schottky_display_initialize(struct schottky_display *display);
 bool schottky_display_draw(struct schottky_display *display, GLuint feedback_texture,

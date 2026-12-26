@@ -97,6 +97,25 @@ int main(void) {
             "draw sphere from the same feedback");
     check_pixel(CENTER_X, CENTER_Y, 128, 55, 31);
     check_pixel(0, 0, 14, 17, 23);
+    /* Two half-width pans previously took the entire sphere off screen.
+       Plane pan must survive the round trip without translating the disk. */
+    view.sphere = false;
+    view.pan_x = -2.0f;
+    view.pan_y = 0.5f;
+    require(schottky_display_draw(&presentation, texture, WIDTH, HEIGHT, 0, 1.5f, &view),
+            "pan beyond the plane atlas");
+    check_pixel(CENTER_X, CENTER_Y, 14, 17, 23);
+    view.sphere = true;
+    require(schottky_display_draw(&presentation, texture, WIDTH, HEIGHT, 0, 1.5f, &view),
+            "sphere remains centered after a large plane pan");
+    check_pixel(CENTER_X, CENTER_Y, 128, 55, 31);
+    view.sphere = false;
+    require(schottky_display_draw(&presentation, texture, WIDTH, HEIGHT, 0, 1.5f, &view),
+            "restore the panned plane");
+    check_pixel(CENTER_X, CENTER_Y, 14, 17, 23);
+    view.pan_x = 0.0f;
+    view.pan_y = 0.0f;
+    view.sphere = true;
     view.yaw = 1.5707963267948966f;
     require(schottky_display_draw(&presentation, texture, WIDTH, HEIGHT, 0, 1.5f, &view),
             "rotate viewer-facing point from -i to +1");
