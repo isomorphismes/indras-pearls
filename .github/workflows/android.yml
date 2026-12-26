@@ -92,6 +92,25 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon :android:app:assembleDebug
 
+      - uses: isomorphisms/ai-ci/ick-host@4ea071a96239f3a29ca6d98454feb59947d87cfe
+        id: ick
+      - name: Check the generator and the vector packaged in the APK
+        run: |
+          "${{ steps.ick.outputs.compiler }}" ${{ steps.ick.outputs.link_flags }} \
+            -std=c17 -O2 -Wall -Wextra -Werror -pedantic -Iandroid/app/src/main/cpp \
+            tools/generate_launcher_icon.c android/app/src/main/cpp/mobius_math.c \
+            -lm -o "$RUNNER_TEMP/indras-icon"
+          "$RUNNER_TEMP/indras-icon" > "$RUNNER_TEMP/icon.xml"
+          cmp "$RUNNER_TEMP/icon.xml" android/app/src/main/res/drawable/ic_indras_pearls.xml
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          aapt2="$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          "$aapt2" dump xmltree --file res/drawable/ic_indras_pearls.xml "$apk" > "$RUNNER_TEMP/drawable.txt"
+          sed -n 's/.*android:pathData="\(M54\.[^"]*\)".*/\1/p' "$RUNNER_TEMP/icon.xml" > "$RUNNER_TEMP/tiles.txt"
+          test "$(wc -l < "$RUNNER_TEMP/tiles.txt")" -eq 1
+          grep -Fq -f "$RUNNER_TEMP/tiles.txt" "$RUNNER_TEMP/drawable.txt"
+          "$aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -Fq "icon='res/drawable/ic_indras_pearls.xml'" "$RUNNER_TEMP/badging.txt"
+
       - name: Verify standard APK signer
         uses: isomorphisms/ai-ci/android-signing@fbac8ed36c1aa9c14024c92b724fb334ffbbcef3
         with:
