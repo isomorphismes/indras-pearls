@@ -1,0 +1,204 @@
+"""Exercise the Maskit slider through Android touch and inspect displayed RGB."""
+
+from builtins import AssertionError, ValueError, max, min
+from collections.abc import Callable
+import hashlib
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+
+PACKAGE ← "org.isomorphisms.indraspearls"
+TAG ← "IndrasPearls"
+
+
+def run(arguments ∈ list[str]) → bytes:
+    return subprocess.run(arguments, stdout=subprocess.PIPE, check=True, timeout=75).stdout
+
+
+def adb(arguments ∈ list[str]) → bytes:
+    command ← ["adb"]
+    command.extend(arguments)
+    return run(command)
+
+
+def logs() → str:
+    return adb(["logcat", "-d", "-s", TAG + ":I"]).decode(errors="replace")
+
+
+def wait_for(predicate ∈ Callable[[], bool], description ∈ str) → None:
+    deadline ← float(time.monotonic()) + 15
+    while float(time.monotonic()) < deadline:
+        if predicate():
+            return
+        time.sleep(0.15)
+    raise AssertionError(description)
+
+
+def screenshot(path ∈ Path) → None:
+    with path.open("wb") as sink:
+        subprocess.run(["adb", "exec-out", "screencap", "-p"],
+                       stdout=sink, check=True, timeout=75)
+
+
+def visible_picture(path ∈ Path, width ∈ int, height ∈ int) → bytes:
+    # Sample the actual image, excluding the switch, slider and window edges.
+    crop ∈ str ← "{}x{}+0+{}".format(width, height // 2, height // 4)
+    return run(["convert", str(path), "-crop", crop, "+repage",
+                "-alpha", "off", "-depth", "8", "rgb:-"])
+
+
+def tap(x ∈ int, y ∈ int) → None:
+    adb(["shell", "input", "touchscreen", "tap", str(x), str(y)])
+
+
+def exercise_feedback(output ∈ Path, width ∈ int, height ∈ int) → None:
+    size ∈ int ← min(max(height // 14, 38), 72, width // 9)
+    middle ← width // 2
+    slider_y ← height - height // 10 - 28
+
+    def capture(levels ∈ int, sphere ∈ int, scene ∈ int, name ∈ str,
+                previous ∈ bytes | None) → bytes:
+        expected ∈ str ← "Schottky frame submitted: levels={} sphere={} scene={} size={}x{}".format(
+            levels, sphere, scene, width, height)
+        wait_for(lambda: expected in logs(), "no feedback submission for " + name)
+        path ∈ Path ← output.joinpath("feedback-" + name + ".png")
+        accepted ∈ list[bytes] ← []
+
+        def show() → bool:
+            screenshot(path)
+            picture ← visible_picture(path, width, height)
+            if len(set(picture)) < 16 or picture == previous:
+                return False
+            accepted.append(picture)
+            return True
+
+        wait_for(show, "no changed feedback picture for " + name)
+        return accepted[0]
+
+    tap(middle, 14 + size + size // 2)
+    plane ← capture(20, 0, 0, "twenty", None)
+    tap(24, slider_y)
+    two_levels ← capture(2, 0, 0, "two", plane)
+    tap(width - 12 - size // 2, 8 + size // 2)
+    sphere ← capture(2, 1, 0, "sphere", two_levels)
+    tap(12 + size // 2, 8 + size // 2)
+    capture(2, 1, 1, "tangent", sphere)
+
+
+def test(apk ∈ Path, output ∈ Path) → None:
+    apk_digest ∈ str ← hashlib.sha256(apk.read_bytes()).hexdigest()
+    output.joinpath("apk-sha256.txt").write_text(apk_digest + "\n")
+    installation ∈ str ← adb(["install", "-r", str(apk)]).decode()
+    if not ("Success" in installation):
+        raise AssertionError("signed test APK installation failed")
+    adb(["shell", "cmd", "window", "user-rotation", "lock", "0"])
+    adb(["shell", "input", "keyevent", "KEYCODE_WAKEUP"])
+    adb(["shell", "wm", "dismiss-keyguard"])
+    adb(["shell", "setprop", "debug.indras.gpu_probe", "0"])
+    adb(["shell", "am", "force-stop", PACKAGE])
+    adb(["logcat", "-c"])
+    adb(["shell", "am", "start", "-W", "-n", PACKAGE + "/android.app.NativeActivity"])
+    ready ∈ re.Pattern ← re.compile(r"original dgulotta/kleinian raster ready:.* size=(\d+)x(\d+)")
+    dimensions ∈ list[int] ← []
+
+    def launcher_ready() → bool:
+        match ∈ re.Match | None ← ready.search(logs())
+        if not match:
+            return False
+        dimensions.append(int(match.group(1)))
+        dimensions.append(int(match.group(2)))
+        return True
+
+    wait_for(launcher_ready, "launcher produced no original frame")
+    width ← dimensions[0]
+    height ← dimensions[1]
+    viewport ← str(width) + "x" + str(height)
+    if height <= width:
+        raise AssertionError("expected portrait, got " + viewport)
+    pid ∈ bytes ← adb(["shell", "pidof", PACKAGE]).strip()
+    if not pid:
+        raise AssertionError("launcher process disappeared")
+
+    def capture(index ∈ int, filename ∈ str, previous_count ∈ int) → bytes:
+        event ← "Maskit frame submitted: slider_index=" + str(index) + " size=" + viewport + " "
+
+        def submitted() → bool:
+            count ∈ int ← logs().count(event)
+            return count > previous_count
+
+        wait_for(submitted, "Maskit did not submit a new slider frame for " + str(index))
+        file ∈ Path ← output.joinpath(filename)
+        marker_x ← 24 + (width - 48) * index // 200
+
+        def marker_present() → bool:
+            screenshot(file)
+            crop ∈ str ← "1x1+{}+{}".format(marker_x, height - height // 10 - 25)
+            raw ← run(["convert", str(file), "-crop", crop, "+repage",
+                       "-alpha", "off", "-depth", "8", "rgb:-"])
+            return (len(raw) == 3 and raw[0] < 100 and
+                    160 < raw[1] < 210 and raw[2] > 224)
+
+        wait_for(marker_present, "compositor did not present slider index " + str(index))
+        return visible_picture(file, width, height)
+
+    tap(width // 2, 25)
+    baseline ← capture(0, "maskit-zero.png", 0)
+    start_events ∈ int ← logs().count("Maskit frame submitted: slider_index=0 ")
+    tap(width // 2, height - height // 10 - 28)
+    midpoint ← capture(100, "maskit-midpoint.png", 0)
+    tap(24, height - height // 10 - 28)
+    returned ← capture(0, "maskit-return.png", start_events)
+    if not baseline or len(baseline) != len(midpoint) or returned != baseline:
+        raise AssertionError("returning the slider to its first value changed the decoded picture")
+    differing_channels ← 0
+    for channel in range(len(baseline)):
+        if baseline[channel] != midpoint[channel]:
+            differing_channels ← differing_channels + 1
+    if (differing_channels < len(baseline) // 200 or len(set(baseline)) < 16
+            or len(set(midpoint)) < 16):
+        raise AssertionError("blank or inert Maskit picture in the control-free rectangle")
+    tap(width // 2, 25)
+    # The next screenshot must show the original controls and point raster.
+    restored ∈ Path ← output.joinpath("original-restored.png")
+
+    def original_shown() → bool:
+        screenshot(restored)
+        raw ← visible_picture(restored, width, height)
+        white ∈ int ← raw.count(b"\xff\xff\xff")
+        return white > len(raw) // 12
+
+    wait_for(original_shown, "mode switch did not return to the original raster")
+    tap(width // 2, 25)
+
+    def maskit_shown_again() → bool:
+        reopened ∈ Path ← output.joinpath("maskit-reopened.png")
+        screenshot(reopened)
+        return visible_picture(reopened, width, height) == baseline
+
+    wait_for(maskit_shown_again, "reopened Maskit did not retain the last setting")
+    exercise_feedback(output, width, height)
+    final_pid ∈ bytes ← adb(["shell", "pidof", PACKAGE]).strip()
+    if final_pid != pid:
+        raise AssertionError("app restarted during the slider session")
+    output.joinpath("result.tsv").write_text(
+        "sequence\t0/100/0\nviewport\t" + viewport + "\n"
+        "differing_rgb_channels\t" + str(differing_channels) + "\n"
+        "zero_return_rgb\tidentical\nfeedback\t20/2/sphere/next\nprocess\tunchanged\n"
+    )
+
+
+if __name__ == "__main__":
+    arguments ∈ list[str] ← sys.argv
+    if len(arguments) != 3:
+        raise ValueError("Expected a signed APK path and an output directory")
+    apk_path ∈ Path ← Path(arguments[1])
+    output_path ∈ Path ← Path(arguments[2])
+    output_path.mkdir(parents=True, exist_ok=True)
+    try:
+        test(apk_path, output_path)
+    finally:
+        output_path.joinpath("session.log").write_text(logs())
+        adb(["shell", "cmd", "window", "user-rotation", "free"])

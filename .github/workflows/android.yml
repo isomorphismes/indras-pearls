@@ -28,6 +28,11 @@ jobs:
         id: ick
       - name: Build and run the unchanged mathematics suites through ICK
         run: make -f tests/Makefile test ICK="${{ steps.ick.outputs.compiler }}" ICK_LINK_FLAGS="${{ steps.ick.outputs.link_flags }}"
+      - name: Exercise the Maskit and Schottky renderers with software GLES
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl-dev libgles-dev libgl1-mesa-dri
+          make -f tests/Makefile test-maskit-gles test-schottky-gles ICK="${{ steps.ick.outputs.compiler }}" ICK_LINK_FLAGS="${{ steps.ick.outputs.link_flags }}"
       - name: Check out the declared toolchain contract
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -229,6 +234,12 @@ jobs:
           disable-animations: true
           script: bash tests/qemu-original-trace-controls.sh qemu-apk/app-debug.apk qemu-original-traces
 
+      - name: Retrieve the verified starting raster from this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: indras-pearls-gpu-orientation-${{ github.run_id }}
+          path: verified-orientation
+
       - name: Prove both controls remain responsive in ONE 60s process
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
@@ -236,16 +247,33 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash tests/qemu-continuous-session.sh qemu-apk/app-debug.apk qemu-continuous
+          script: bash tests/qemu-continuous-session.sh qemu-apk/app-debug.apk qemu-continuous verified-orientation/actual-crop.png
+
+      - name: Check out the Ithon frontend for the emulator observer
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: dilapidated-shed/ithon
+          ref: 74ab6d6044b07b76a910978437a34a6b5ac6acda
+          persist-credentials: false
+          path: .ithon
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ithon
+            /ithon_host.py
+            /Lib/ithon_run.py
+            /Lib/ithon_frontend.py
+            /Lib/ithon_static.py
 
       - name: Exercise the Maskit and Schottky views and observe display pixels
+        env:
+          ITHON_CHECK_RECEIPT: ${{ github.workspace }}/qemu-maskit-checked.jsonl
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: python3 tests/qemu-maskit.py qemu-apk/app-debug.apk qemu-maskit
+          script: ./.ithon/ithon tests/qemu-maskit.pi qemu-apk/app-debug.apk qemu-maskit
 
       - name: Retain the Maskit session and decoded-image evidence
         if: always()
@@ -266,6 +294,7 @@ jobs:
             qemu-continuous/status.tsv
             qemu-continuous/latency.tsv
             qemu-maskit/result.tsv
+            qemu-maskit-checked.jsonl
           if-no-files-found: error
 
       - name: Retain trace-control evidence

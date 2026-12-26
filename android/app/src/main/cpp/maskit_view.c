@@ -51,7 +51,8 @@ static void *build_classifier(void *argument) {
         pthread_mutex_lock(&loader->mutex);
         loader->storage = pixels;
         loader->processed = serial;
-        if (!loader->stop) {
+        /* Input may have superseded this calculation while unlocked. */
+        if (!loader->stop && serial == loader->serial) {
             loader->scene = scene;
             loader->built = built;
             loader->ready_input_ns = input_ns;
@@ -143,6 +144,9 @@ void maskit_view_select(struct maskit_view *view, int index, uint64_t input_ns) 
     loader->requested = index;
     loader->input_ns = input_ns;
     ++loader->serial;
+    /* A ready buffer can also be superseded before the GL thread draws it.
+     * Leave the last displayed texture intact until the new one is ready. */
+    loader->ready = false;
     pthread_cond_signal(&loader->changed);
     pthread_mutex_unlock(&loader->mutex);
 }
@@ -257,7 +261,7 @@ bool maskit_view_draw(struct maskit_view *view, int width, int height,
     if (loader != NULL) {
         pthread_mutex_lock(&loader->mutex);
         if (loader->ready) {
-            /* Keep the buffer owned by the uploader until glTexSubImage2D returns. */
+            /* Keep the buffer owned by the uploader until the GL upload returns. */
             uploaded = loader->built &&
                 maskit_renderer_upload(&view->renderer, &loader->scene);
             if (uploaded) {
