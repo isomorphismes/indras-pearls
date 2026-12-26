@@ -18,10 +18,11 @@ outside the controls retains the existing camera behavior.
 
 ## Build and signing boundaries
 
-The maintained application and host-test C frontend is ICK at
-`c61e448251744a2f40ad743ebef1a027bdcd2f9d`. The shared compiler and Android
-header qualification is pinned to
-`isomorphisms/ai-ci@4ea071a96239f3a29ca6d98454feb59947d87cfe`.
+The maintained host-test frontend remains ICK at
+`c61e448251744a2f40ad743ebef1a027bdcd2f9d`. Android application C uses ICK
+`fbe86e23d55cfec2000c08e61deea2a407fd7175` through the assembler-capability-qualified shared producer
+`isomorphisms/ai-ci@f6d825d15cd3c0c34ae1b43240a463ff5d343090`. Compiler-stage restoration uses
+the matching interface; no application C is substituted through NDK Clang.
 Every application-owned C translation unit is compiled to assembly by ICK;
 Android NDK `29.0.14206865` assembles it and links Android/EGL/GLES/Bionic.
 Unmodified NDK NativeActivity glue remains an NDK C stage. Those upstream,
