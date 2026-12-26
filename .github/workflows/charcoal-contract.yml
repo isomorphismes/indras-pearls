@@ -16,7 +16,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: isomorphisms/ai-ci/.github/actions/charcoal-vendor@ff34c4100bc7063aab245f8088b4abee77df3e3a
+      - uses: isomorphisms/ai-ci/.github/actions/charcoal-vendor@43e295b869ce0e004ff7ad245712de228cddf5a9
         with:
           header: '-'
-          resources: android/app/src/main/res
+          resources: ${{ github.workspace }}/android/app/src/main/res

@@ -3,6 +3,8 @@ set -euo pipefail
 
 apk="${1:?signed candidate APK required}"
 out="${2:-qemu-continuous}"
+baseline="${3:?validated control-free crop from this run required}"
+test -s "$baseline"
 package=org.isomorphisms.indraspearls
 mkdir -p "$out"
 printf 'state\tstarted\n' > "$out/status.tsv"
@@ -29,15 +31,22 @@ ready=0
 for attempt in $(seq 1 50); do
     adb logcat -d > "$out/start.log"
     if grep -q 'original dgulotta/kleinian raster ready:' "$out/start.log"; then
-        ready=1
-        break
+        # The worker can finish before the default frame is visible. Require
+        # the same decoded pixels that passed the rectangular orientation test.
+        adb exec-out screencap -p > "$out/before-full.png"
+        convert "$out/before-full.png" -gravity center -crop '100%x50%+0+0' \
+            +repage "$out/before-math.png"
+        if compare -metric AE -fuzz 2% -channel RGB "$baseline" \
+            "$out/before-math.png" null: 2> "$out/baseline-ae.txt"; then
+            ready=1
+            break
+        fi
     fi
     sleep 0.1
 done
 test "$ready" -eq 1
 pid_before="$(adb shell pidof "$package" | tr -d '\r' | awk '{print $1}')"
 test -n "$pid_before"
-adb exec-out screencap -p > "$out/before-full.png"
 width="$(identify -format %w "$out/before-full.png")"
 height="$(identify -format %h "$out/before-full.png")"
 test "$height" -gt "$width"
@@ -53,8 +62,7 @@ center_right=$((3 * width / 4))
 # The control-free center is measured separately from disk movement.
 crop_y=$((height / 4))
 crop_h=$((height / 2))
-convert "$out/before-full.png" -crop "${width}x${crop_h}+0+${crop_y}" \
-    +repage "$out/before-math.png"
+test "$(identify -format %wx%h "$out/before-math.png")" = "${width}x${crop_h}"
 
 start_seconds="$(date +%s)"
 i=0
@@ -104,6 +112,11 @@ test "$submitted" -eq 1
 adb exec-out screencap -p > "$out/after-full.png"
 convert "$out/after-full.png" -crop "${width}x${crop_h}+0+${crop_y}" \
     +repage "$out/after-math.png"
+# As in the raster test, a blank final frame is never a successful drag.
+screen_dark="$(convert "$out/after-math.png" -alpha off -colorspace Gray -threshold 20% \
+    -format '%[fx:round((1-mean)*w*h)]' info:)"
+test "$screen_dark" -gt 100
+test "$screen_dark" -lt "$((width * crop_h / 2))"
 changed="$(compare -metric AE -fuzz 2% -channel RGB \
     "$out/before-math.png" "$out/after-math.png" null: 2>&1 || :)"
 changed="${changed%% *}"
