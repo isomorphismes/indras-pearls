@@ -5,14 +5,17 @@ BUILD ?= build/host
 C_SOURCE_DIR = android/app/src/main/cpp
 HEADERS = $(wildcard $(C_SOURCE_DIR)/*.h)
 HOST_FLAGS = -std=c17 -Wall -Wextra -Werror -pedantic -O2 -I$(C_SOURCE_DIR)
+GLES_HOST_CPPFLAGS ?=
+GLES_HOST_LIBS ?= -lEGL -lGLESv2
 
-.PHONY: test arm-boundary
-test: $(BUILD)/mobius-math $(BUILD)/original-kleinian $(BUILD)/original-trace-controls $(BUILD)/original-android-raster $(BUILD)/original-raster-worker $(BUILD)/parameter-controls.o
+.PHONY: test arm-boundary test-maskit-gles
+test: $(BUILD)/mobius-math $(BUILD)/original-kleinian $(BUILD)/original-trace-controls $(BUILD)/original-android-raster $(BUILD)/original-raster-worker $(BUILD)/parameter-controls.o $(BUILD)/maskit-scene
 	$(BUILD)/mobius-math
 	$(BUILD)/original-kleinian
 	$(BUILD)/original-trace-controls
 	$(BUILD)/original-android-raster
 	$(BUILD)/original-raster-worker
+	$(BUILD)/maskit-scene
 
 $(BUILD):
 	mkdir -p "$@"
@@ -31,6 +34,15 @@ $(BUILD)/original-android-raster: $(C_SOURCE_DIR)/original_kleinian.c $(C_SOURCE
 
 $(BUILD)/original-raster-worker: $(C_SOURCE_DIR)/original_kleinian.c $(C_SOURCE_DIR)/original_android_raster.c $(C_SOURCE_DIR)/original_raster_worker.c tests/original_raster_worker_test.c $(HEADERS) | $(BUILD)
 	$(ICK) $(ICK_OPTIONS) $(HOST_FLAGS) -D_POSIX_C_SOURCE=200809L $(filter %.c,$^) $(ICK_LINK_FLAGS) -pthread -lm -o "$@"
+
+$(BUILD)/maskit-scene: $(C_SOURCE_DIR)/maskit_scene.c tests/maskit_scene_test.c $(HEADERS) | $(BUILD)
+	$(ICK) $(ICK_OPTIONS) $(HOST_FLAGS) $(filter %.c,$^) $(ICK_LINK_FLAGS) -lm -o "$@"
+
+test-maskit-gles: $(BUILD)/maskit-gles
+	EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 $(BUILD)/maskit-gles
+
+$(BUILD)/maskit-gles: $(C_SOURCE_DIR)/maskit_scene.c $(C_SOURCE_DIR)/maskit_renderer.c $(C_SOURCE_DIR)/maskit_view.c tests/maskit_gles_test.c $(HEADERS) | $(BUILD)
+	$(ICK) $(ICK_OPTIONS) $(HOST_FLAGS) -D_POSIX_C_SOURCE=200809L $(GLES_HOST_CPPFLAGS) $(filter %.c,$^) $(ICK_LINK_FLAGS) $(GLES_HOST_LIBS) -lm -pthread -o "$@"
 
 
 # Built with the SAME qualified ICK host compiler as the mathematical suite.
