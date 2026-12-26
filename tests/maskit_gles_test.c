@@ -92,14 +92,18 @@ static void check_view_updates(void) {
     maskit_view_select(&view, 50, 501);
     REQUIRE(maskit_view_open(&view, wake_test_loop, NULL));
     wait_for_classifier(&view);
-    maskit_view_select(&view, 100, 1001);
-    maskit_view_select(&view, 150, 1501);
-    maskit_view_select(&view, 200, 2001);
     int displayed = -1;
     uint64_t input_ns = 0;
     REQUIRE(maskit_view_draw(&view, N, TALL, &displayed, &input_ns));
     REQUIRE(displayed == 50 && input_ns == 501);
 
+    /* Force a completed but not yet uploaded buffer, then supersede it.
+     * The very next upload must be the final selection and timestamp. */
+    maskit_view_select(&view, 100, 1001);
+    wait_for_classifier(&view);
+    maskit_view_select(&view, 150, 1501);
+    maskit_view_select(&view, 200, 2001);
+    REQUIRE(view.displayed == 50 && view.texture_ready);
     wait_for_classifier(&view);
     REQUIRE(maskit_view_draw(&view, N, TALL, &displayed, &input_ns));
     REQUIRE(displayed == 200 && input_ns == 2001);
