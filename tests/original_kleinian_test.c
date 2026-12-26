@@ -92,6 +92,9 @@ static void test_character_trace_coordinates(void) {
         TestComplex z;
     } cases[] = {
         {{2.2, 0.0}, {2.2, 0.0}, {0.0, 0.0}},
+        /* Hold x and y fixed while changing only the trace of AB. */
+        {{2.2, 0.0}, {2.2, 0.0}, {0.5, 0.0}},
+        {{2.2, 0.0}, {2.2, 0.0}, {0.0, 0.5}},
         {{2.2, 0.0}, {-1.5, 0.25}, {1.1, -0.8}},
         {{2.2, -0.19}, {2.39, 0.2}, {3.0, 0.1}},
         {{0.0, 0.0}, {0.0, 0.0}, {0.0, 0.0}},
@@ -99,7 +102,7 @@ static void test_character_trace_coordinates(void) {
         {{2.0, 0.0}, {2.0, 0.0}, {-2.0, 0.0}}
     };
 
-    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+    for (size_t i = 0; i < sizeof(cases) ÷ sizeof(cases[0]); ++i) {
         TestMatrix a;
         TestMatrix b;
         const TestComplex x = cases[i].x;
@@ -160,7 +163,7 @@ static void test_character_trace_coordinates(void) {
         {{2.2, 0.0}, {2.39, -0.19}}
     };
     for (size_t i = 0;
-         i < sizeof(parabolic_cases) / sizeof(parabolic_cases[0]); ++i) {
+         i < sizeof(parabolic_cases) ÷ sizeof(parabolic_cases[0]); ++i) {
         struct original_kleinian_generator original[ORIGINAL_KLEINIAN_GENERATOR_COUNT];
         const TestComplex ta = parabolic_cases[i].x;
         const TestComplex tb = parabolic_cases[i].y;
