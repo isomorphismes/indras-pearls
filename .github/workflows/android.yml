@@ -229,6 +229,12 @@ jobs:
           disable-animations: true
           script: bash tests/qemu-original-trace-controls.sh qemu-apk/app-debug.apk qemu-original-traces
 
+      - name: Retrieve the verified starting raster from this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: indras-pearls-gpu-orientation-${{ github.run_id }}
+          path: verified-orientation
+
       - name: Prove both controls remain responsive in ONE 60s process
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
@@ -236,7 +242,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash tests/qemu-continuous-session.sh qemu-apk/app-debug.apk qemu-continuous
+          script: bash tests/qemu-continuous-session.sh qemu-apk/app-debug.apk qemu-continuous verified-orientation/actual-crop.png
 
       - name: Exercise the native Maskit slider and observe display pixels
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
