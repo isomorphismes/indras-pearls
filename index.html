@@ -1,0 +1,1141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#202020">
+<title>Indra’s Pearls</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='20' fill='%2332bcbf'/%3E%3Cg stroke='%23151515' stroke-width='1.75' fill='none'%3E%3Ccircle cx='20' cy='11' r='8'/%3E%3Ccircle cx='12' cy='25' r='8'/%3E%3Ccircle cx='28' cy='25' r='8'/%3E%3C/g%3E%3C/svg%3E">
+<style>*{box-sizing:border-box}
+:root{color-scheme:dark;--page:#202020;--panel:#303030;--text:#f7f5ee;--dim:#bcbcbc;--line:#484848;--accent:#a6e3d6}
+body{margin:0;background:var(--page);color:var(--text);font:16px/1.55 system-ui,sans-serif}
+[hidden]{display:none!important}a,button,select{color:inherit}
+a{text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:4px}
+button,select{appearance:none;background:transparent;border:none;cursor:pointer;font:500 .92rem/1.1 system-ui,sans-serif;border-radius:8px;min-height:40px;padding:0 16px}
+button:hover,select:hover{background:#404040}
+button[aria-pressed=true]{background:var(--text);color:var(--page)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#explorer{height:100vh;height:100dvh;min-height:480px;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-columns:minmax(0,1fr);padding:0 clamp(12px,2vw,36px)}
+header, .dock, #readout{display:grid;align-items:center;grid-template-columns:1fr auto 1fr}
+header{min-height:76px;gap:12px}
+h1,h2{font:400 2rem/1.1 Georgia,serif;letter-spacing:-.035em;margin:0}
+h1,.links,.cluster,.controls,.track,.traceControl{display:flex;align-items:center}
+h1{gap:12px;white-space:nowrap}.links{gap:24px;justify-self:end;color:#ddd;font-size:.92rem}
+.cluster{gap:3px;padding:4px;border-radius:12px;background:#2f2f2f}
+#field{position:relative;min-height:0;overflow:hidden;isolation:isolate;border-radius:14px;background:#161a1f}
+#portrait{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none}
+#portrait:active{cursor:grabbing}#portrait:focus-visible{outline-offset:-3px}
+#zoom{position:absolute;bottom:18px;right:18px;flex-direction:column;background:#242424;box-shadow:0 4px 14px #14141433}
+#zoom button{padding:0;width:42px;height:42px;display:grid;place-items:center;font:25px/1 Arial,sans-serif}
+#zoom svg{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;width:22px}
+#message{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);max-width:90%;width:max-content;padding:12px 20px;background:#292929;border-radius:12px;text-align:center}
+.dock{padding:16px 0 12px;gap:16px;grid-template-columns:minmax(0,1fr) auto}
+.controls{justify-content:center;gap:clamp(20px,4vw,70px)}
+#muRead{width:224px;flex-shrink:0}
+#mu{font:1.42rem/1.25 Georgia,serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+#fraction{display:block;font:13px/1.65 ui-monospace,monospace;color:var(--dim)}
+.track{gap:14px;flex:auto;max-width:660px;min-width:0}
+label{white-space:nowrap;font-size:.93rem}
+.rail{flex:1;min-width:0;position:relative;padding-bottom:22px}
+input[type=range]{display:block;width:100%;min-width:64px;margin:0;appearance:none;background:none;cursor:pointer;accent-color:var(--accent);height:32px}
+input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--accent) 0 var(--fill),#575757 var(--fill) 100%);height:4px;border-radius:3px}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:19px;height:19px;margin-top:-7.5px;border-radius:50%;background:var(--accent);border:2px solid var(--page)}
+input[type=range]::-moz-range-track{background:#575757;height:4px}
+input[type=range]::-moz-range-thumb{background:var(--accent);width:17px;height:17px;border-radius:50%;border:2px solid var(--page)}
+#marks{position:absolute;left:10px;right:10px;top:28px;display:flex;justify-content:space-between;height:26px}
+#marks button{min-height:26px;font:13px/1 ui-monospace,monospace;color:#ccc;padding:0 4px;transform:translateX(-50%);position:absolute}
+#marks button.current{color:var(--accent)}
+select,#reset,.chapter button{border:1px solid #515151;background-color:#292929;min-height:44px}
+select{padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23dadada' stroke-width='1.6'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:16px}
+#depth{width:2ch;font-variant-numeric:tabular-nums}
+#reset:hover,.chapter button:hover,select:hover{background-color:#404040}
+#feedback{gap:clamp(12px,2.5vw,44px)}
+#feedback .track{max-width:360px}
+.traceControl{gap:14px;font-size:.86rem;--trace:#7dc4f9;color:var(--trace)}
+.traceControl:last-child{--trace:#ff9f6d}
+.traceControl output{display:block;font:1.1rem Georgia,serif;color:var(--text);min-width:15ch;white-space:nowrap}
+.disk{width:96px;height:96px;border-radius:50%;border:1.5px solid var(--trace);position:relative;background:linear-gradient(transparent calc(50% - .5px),#555 0 calc(50% + .5px),transparent 0),linear-gradient(90deg,transparent calc(50% - .5px),#555 0 calc(50% + .5px),transparent 0),#2f2f2f;cursor:crosshair;touch-action:none}
+.disk span{position:absolute;width:15px;height:15px;border:2px solid #262626;border-radius:50%;background:var(--trace);transform:translate(-50%,-50%);pointer-events:none}
+.disk:active{background-color:#383838}
+#readout{border-top:1px solid #3e3e3e;color:var(--dim);min-height:44px;font:13px/1.2 ui-monospace,monospace;gap:12px}
+#instructions{font:14px/1.3 system-ui,sans-serif;text-align:center}
+#backend{text-align:right}
+#guide,footer{width:min(1160px,92%);margin:auto}
+#guide{display:grid;grid-template-columns:repeat(3,1fr);gap:5vw;padding:92px 0}
+.chapter p,footer{color:#c6c6c6}.chapter button{margin-top:6px;color:var(--text)}
+footer{border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:2em;align-items:baseline;padding:20px 0 36px;font-size:14px}
+footer a{color:var(--accent)}
+@media(max-width:920px){
+  header{display:flex;justify-content:space-between}
+  h1{font-size:1.6rem;gap:8px}h1 svg{width:30px}
+  .links a:last-child{display:none}
+  #muRead{width:190px}#mu{font-size:1.25rem}
+  #readout{grid-template-columns:auto 1fr auto}#instructions{font-size:13px}
+  .track{gap:10px}
+  .controls{gap:18px}
+  .traceControl{gap:10px}
+  #guide{gap:42px;grid-template-columns:auto;max-width:560px;padding:56px 0}
+}
+@media(max-width:735px){
+  #explorer{padding:0 8px;min-height:530px}
+  header{display:grid;grid-template-columns:auto auto;gap:5px;padding:7px 4px 10px}
+  header .cluster{grid-column:1/-1;grid-row:2;justify-self:stretch}
+  header .cluster button{flex:1;padding:0 6px}
+  .links{grid-column:2;grid-row:1}
+  .dock{gap:8px;padding:10px 5px;position:relative;grid-template-columns:minmax(0,1fr)}
+  #reset{position:absolute;top:10px;right:4px;min-height:40px;padding:0 12px}
+  #maskit,#feedback{flex-wrap:wrap;gap:6px;justify-content:flex-start}
+  #muRead{width:100%;padding-right:74px}
+  #mu{font-size:1.18rem}
+  #maskit .track{margin-right:10px;flex:1 0 90%}
+  #zoom{right:10px;bottom:10px;flex-direction:row}
+  #zoom button{height:38px;width:38px}
+  #feedback .cluster{margin-right:65px}
+  #feedback select{min-width:0;width:48%;padding:0 25px 0 8px;font-size:.87rem;background-position:right 6px center}
+  #feedback .track{gap:6px;min-width:110px}label{font-size:.85rem}
+  #readout{display:flex;flex-wrap:wrap;justify-content:space-between;padding:8px 6px;gap:7px;font-size:12px}
+  #instructions{order:1;width:100%;font-size:12px}
+  #position{min-width:0}
+  #trace{gap:10px;padding-right:64px;justify-content:space-evenly}
+  .traceControl{flex-direction:column;gap:4px;text-align:center;font-size:.76rem}
+  .traceControl output{font-size:.88rem}
+  .disk{width:82px;height:82px}
+  footer{display:block}
+}
+@media(max-width:380px){
+  #feedback .track{width:100%;flex-basis:100%}#feedback select{width:100%}
+  #marks button{font-size:12px}
+  .traceControl output{font-size:.78rem}
+  #position{font-size:11px}
+}
+@media(max-height:540px) and (min-width:560px){
+  #explorer{min-height:350px}
+  header{display:flex;min-height:48px;padding:0;justify-content:space-between}header h1{font-size:1.35rem}
+  header button{font-size:.85rem;padding:0 9px;min-height:34px}
+  #zoom{flex-direction:row;right:8px;bottom:8px}
+  .dock{padding:5px 0;grid-template-columns:minmax(0,1fr) auto}
+  #reset{position:static}#instructions{display:none}
+  #readout{display:flex;min-height:28px;justify-content:space-between;padding:4px 0}
+  #maskit,#feedback,#trace{flex-wrap:nowrap;padding:0;gap:10px}
+  #maskit .track{flex:1}
+  #muRead{width:180px;padding:0}
+  #feedback .cluster{margin:0}#feedback .cluster button{padding:0 8px}
+  #feedback select{width:32%}.traceControl{flex-direction:row}.disk{width:68px;height:68px}
+}
+</style>
+</head>
+<body>
+<main>
+<section id="explorer" aria-label="Indra’s Pearls" tabindex="-1">
+<header>
+  <h1><svg aria-hidden="true" viewBox="0 0 40 40" width="36" height="36"><circle cx="20" cy="20" r="20" fill="#a6e3d6"/><g stroke="#18231e" stroke-width="1.7" fill="none"><circle cx="20" cy="11" r="8"/><circle cx="12" cy="25" r="8"/><circle cx="28" cy="25" r="8"/><circle cx="20" cy="20.3" r="1.1"/></g></svg>Indra’s Pearls</h1>
+  <nav class="cluster" aria-label="Construction">
+    <button data-mode="maskit" aria-pressed="true">Maskit</button>
+    <button data-mode="feedback" aria-pressed="false">Feedback</button>
+    <button data-mode="trace" aria-pressed="false">Traces</button>
+  </nav>
+  <div class="links"><a href="#guide">Guide</a><a href="https://github.com/isomorphismes/indras-pearls" target="_blank" rel="noopener">GitHub</a></div>
+</header>
+<div id="field">
+  <canvas id="portrait" tabindex="0" aria-label="Limit set. Use arrow keys to move, plus and minus to zoom."></canvas>
+  <div id="zoom" class="cluster">
+    <button id="plus" title="Zoom in" aria-label="Zoom in">+</button>
+    <button id="minus" title="Zoom out" aria-label="Zoom out">−</button>
+    <button id="fit" title="Fit view" aria-label="Fit view"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="2"/></svg></button>
+  </div>
+  <div id="message" role="status">Preparing the picture…</div>
+</div>
+<div class="dock">
+  <div class="controls" id="maskit">
+    <div id="muRead"><output id="mu" for="tick"></output><small id="fraction"></small></div>
+    <div class="track"><label for="tick">Re μ</label><div class="rail"><input type="range" id="tick" min="0" max="200" value="99" step="1"><div id="marks"></div></div></div>
+  </div>
+  <div class="controls" id="feedback" hidden>
+    <div class="cluster"><button id="plane" aria-pressed="true">Plane</button><button id="sphere" aria-pressed="false">Sphere</button></div>
+    <select aria-label="Circle family" id="pose"></select>
+    <div class="track"><label for="levels">Levels</label><input type="range" id="levels" min="2" max="20" step="1" value="12"><output id="depth" for="levels">12</output></div>
+  </div>
+  <div class="controls" id="trace" hidden>
+    <div class="traceControl"><div class="disk" tabindex="0" role="group" aria-label="Trace A. Use arrow keys to adjust."><span></span></div><div>Trace A<output id="valA"></output></div></div>
+    <div class="traceControl"><div class="disk" tabindex="0" role="group" aria-label="Trace B. Use arrow keys to adjust."><span></span></div><div>Trace B<output id="valB"></output></div></div>
+  </div>
+  <button id="reset" title="Reset this construction">Reset</button>
+</div>
+<div id="readout"><span id="position"></span><span id="instructions">Drag to pan · Pinch or scroll to zoom</span><span id="backend">Starting…</span></div>
+</section>
+<section id="guide">
+<div class="chapter"><h2>Maskit</h2><p>The view opens at 0.99. Click 1.00 and watch the two spirals disappear. Use the arrow keys on the slider for steps of 0.01. At 0.00 the parameter is μ = 2<i>i</i>.</p>
+<p>The generators are <i>z</i> ↦ μ + 1/<i>z</i> and <i>z</i> ↦ <i>z</i> + 2. The fraction identifies the Farey word used to construct the boundary. The slider sets the real part of μ. Nearby cusps determine its imaginary part.</p>
+<button data-try="maskit">Try Re μ = 1.00</button></div>
+<div class="chapter"><h2>Feedback</h2><p>Each coloured disk carries a Möbius map. One pass looks up the previous image at the transformed point. Step from two levels to twenty to see smaller copies appear inside the disks.</p>
+<p>Compare Schottky with the Fuchsian limit, then switch to the sphere. Drag to turn it. Both projections use the same texture.</p>
+<button data-try="feedback">Try the Apollonian sphere</button></div>
+<div class="chapter"><h2>Traces</h2><p>The two disks below the picture control the complex traces of the generators A and B. Moving right increases the real part. Moving up increases the imaginary part. Both traces begin at 2.2.</p>
+<p>The original Kleinian construction samples 10,000 circle centres. Zooming far enough reveals the separate points. Use the arrow keys on either disk for fine adjustments.</p>
+<button data-try="trace">Adjust the traces</button></div>
+</section>
+<footer><p>Drawing on <a href="https://philogb.github.io/page/indraspearls/">Nico Belmonte’s Indra’s Pearls</a>, Jos Leys’s Maskit algorithm and <a href="https://github.com/dgulotta/kleinian">dgulotta’s Kleinian renderer</a>.</p>
+<a href="https://github.com/isomorphismes/indras-pearls/tree/4f398521cc3dbb8c01384b3b83279aad2efd15d8/notes">Mathematical notes</a></footer>
+</main>
+<script>/* Browser port of isomorphismes/indras-pearls, 4f398521cc3dbb8c01384b3b83279aad2efd15d8.
+ * Maskit: Jos Leys' fast limit-set method, following Nico Belmonte's
+ * visualization. See maskit_scene.c, maskit_renderer.c and schottky_*.c.
+ * The two-trace reference follows dgulotta/kleinian via original_kleinian.c.
+ * No external images, scripts, tables or network requests. */
+const Pearls = (() => {
+"use strict";
+const presets = [0,50,100,150,200].map(tick => ({tick,name:(tick/100).toFixed(2)}));
+const poses = ['Schottky','Fuchsian limit','Symmetric kissing','Asymmetric kissing','Apollonian','Deformed Apollonian'];
+const add = ([x,y],[a,b]) => [x+a,y+b];
+const sub = ([x,y],[a,b]) => [x-a,y-b];
+const mul = ([x,y],[a,b]) => [x*a-y*b,x*b+y*a];
+const div = ([x,y],[a,b]) => [(x*a+y*b)/(a*a+b*b),(y*a-x*b)/(a*a+b*b)];
+const minusI = ([x,y]) => [y,-x];
+
+// Order 50 Farey fractions, kept in fraction order even at folds of Re(mu).
+const farey = [];
+for (let n=0,d=1,a=1,b=50;;) {
+  farey.push([n,d]);
+  if (n===d) break;
+  const k=Math.floor((50+d)/b);
+  [n,d,a,b]=[a,b,k*a-n,k*b-d];
+}
+const cusps = new Map([[0,[0,2]], [51,[2,2]]]);
+function cusp(p,q) {
+  const id = (p,q) => 50*p+q;
+  if (!p) return [0,2];
+  if (p===q) return [2,2];
+  let l=0,r=1,s=1,t=1,lower=[0,2],upper=[2,2];
+  const path=[];
+  for (let depth=0;depth<50;depth++) {
+    const u=l+s,v=r+t;
+    let z=cusps.get(id(u,v));
+    if(!z) {
+      const f=t/v;
+      z=[lower[0]+f*(upper[0]-lower[0]),lower[1]+f*(upper[1]-lower[1])];
+      // Differentiate tr(M)=tr(L)tr(R)-tr(opposite) along the Farey path.
+      for(let step=0;step<64;step++) {
+        let L=minusI(z),R=add(L,[0,2]),O=[2,0],dL=[0,-1],dR=dL,dO=[0,0],M,dM;
+        for(let j=0;j<=depth;j++) {
+          M=sub(mul(L,R),O); dM=sub(add(mul(dL,R),mul(L,dR)),dO);
+          if(path[j]) [O,dO,L,dL]=[L,dL,M,dM];
+          else [O,dO,R,dR]=[R,dR,M,dM];
+        }
+        const delta=div(sub(M,[2,0]),dM);
+        z=sub(z,delta);
+        if(Math.abs(delta[0])+Math.abs(delta[1])<1e-15) break;
+        if(step===63) throw Error('Could not locate cusp '+u+'/'+v);
+      }
+      cusps.set(id(u,v),z);
+    }
+    const dx=u*q-p*v;
+    if (dx===0) return z;
+    path.push(dx<0);
+    if(dx<0) [l,r,lower]=[u,v,z]; else [s,t,upper]=[u,v,z];
+  }
+  throw Error('Invalid Farey fraction');
+}
+const parameterCache=[];
+function parameters(tick) {
+  if (!Number.isInteger(tick)||tick<0||tick>200) throw RangeError('Expected tick 0 to 200');
+  if (parameterCache[tick]) return parameterCache[tick];
+  const re=tick/100;
+  let lo=0,hi=farey.length-1,p=0,q=1,lower=2,upper=2;
+  while(lo<=hi) {
+    const i=(lo+hi)>>1,[n,d]=farey[i],[x,y]=cusp(n,d);
+    if(Math.abs(x-re)<1e-12) {p=n;q=d;lower=upper=y;break;}
+    if(x<re) {p=n;q=d;lower=y;lo=i+1;} else {upper=y;hi=i-1;}
+  }
+  return parameterCache[tick]=Object.freeze({p,q:p?q:50,re,im:Math.max(lower,upper)});
+}
+// A primitive word uses q copies of A(z)=mu+1/z and p of B^-1(z)=z-2.
+// Convert once to binary64 before the stable sort, including long rotations.
+function fixedPoints({p,q,re,im}) {
+  const mu=[re,im],length=p?p+q:1,rotations=[];
+  for(let i=0;i<length;i++) {
+    let offset=i*p%length,word=0n;
+    let a=[1,0],b=[0,0],c=[0,0],d=[1,0];
+    for(let j=0;j<length;j++) {
+      offset+=p; word<<=1n;
+      if(offset>=length) {
+        offset-=length; word++;
+        a=sub(a,add(c,c)); b=sub(b,add(d,d));
+      } else [a,b,c,d]=[minusI(add(mul(mu,a),c)),minusI(add(mul(mu,b),d)),minusI(a),minusI(b)];
+    }
+    const tr=add(a,d),[x,y]=sub(mul(tr,tr),[4,0]),r=Math.sqrt(x*x+y*y);
+    let root=[0,0];
+    if(r>1e-11) {
+      const h=Math.sqrt((r+Math.abs(x))/2);
+      if(x>=0) root=[h,y/(2*h)];
+      else {const v=y<0?-h:h;root=[y/(2*v),v];}
+    }
+    rotations.push({key:Number(word),point:div(add(sub(a,d),root),add(c,c))});
+  }
+  return rotations.sort((a,b)=>a.key-b.key).map(r=>r.point);
+}
+function polygons(tick,width=2048) {
+  const params=parameters(tick), {p,re,im}=params;
+  const points=fixedPoints(params);
+  let left=-1,right=1+re,bottom=0,top=im;
+  for(const [x,y] of points) {
+    left=Math.min(left,x); right=Math.max(right,x);
+    bottom=Math.min(bottom,y); top=Math.max(top,y);
+  }
+  const scale=width/(right-left), height=Math.floor(scale*(top-bottom));
+  const tail=[...points.slice(-(p||1)).reverse(),[1,0]];
+  const strip=[[-1,0],...points.slice(0,p),[re-1,im],[re+1,im],...tail];
+  const cut=[[-1,0],...points,...tail];
+  return {strip,cut,scale,width,height,bounds:[left,right,bottom,top]};
+}
+// Painting the branch selector is CPU-side work only when the parameter
+// changes. All per-pixel orbits run in the selected GPU fragment shader.
+function classifier(canvas,tick) {
+  const {strip,cut,scale,width,height,bounds}=polygons(tick);
+  if(canvas.width!==width) canvas.width=width;
+  if(canvas.height!==height) canvas.height=height;
+  const c=canvas.getContext('2d');
+  c.resetTransform(); c.clearRect(0,0,width,height);
+  for(let tile=-1;tile<=1;tile++) {
+    c.setTransform(scale,0,0,scale,(2*tile-bounds[0])*scale,0);
+    for(const path of [strip,cut]) {
+      c.beginPath();
+      for(const [x,y] of path) c.lineTo(x,y);
+      c.closePath();
+      c.fillStyle='rgb('+(path===strip?255:0)+','+(tile<0?255:0)+','+(tile>0?255:0)+')';
+      c.fill();
+    }
+  }
+  return bounds;
+}
+function feedbackScene(pose) {
+  const disk=(x,y,r,a,b,c,d)=>[[x,y,r,0],[...a,...b],[...c,...d]];
+  const pair=([[x,y,r],[a,b,c,d],[e,f,g,h]])=>disk(-x,-y,r,[g,h],[-c,-d],[-e,-f],[a,b]);
+  let v,h,regions;
+  if(pose<2) {
+    const s=Math.sin(Math.PI/(pose===0?4.2:4)),c=Math.sqrt(1-s*s),d=[1/s,0];
+    v=disk(0,-1/c,s/c,d,[0,c/s],[0,-c/s],d);
+    h=disk(-1/c,0,s/c,d,[c/s,0],[c/s,0],d);
+  } else if (pose<4) {
+    const x=Math.SQRT2-(pose===3?0.2:0),y=Math.SQRT2-(pose===3?0.1:0);
+    const sinh=t=>Math.round(1000*Math.sqrt(t*t-1))/1000;
+    const R=sinh(x),N=sinh(y),k=1/(R*N),lambda=k+Math.sqrt(k*k-1);
+    v=disk(0,-y*lambda/N,lambda/N,[y,0],[0,lambda*N],[0,-N/lambda],[y,0]);
+    h=disk(-x/R,0,1/R,[x,0],[R,0],[R,0],[x,0]);
+  } else {
+    const depth=pose===4?1:0.8;
+    v=disk(0,0,-1,[1,0],[0,0],[0,2],[1,0]);
+    h=disk(-1,-depth,depth,[1,-depth],[1,0],[1,0],[1,depth]);
+  }
+  regions=[v,pair(v),h,pair(h)];
+  if(pose>=4) {
+    regions[1][0]=[0,-.25,.25,0];
+    regions[3][0][1]=h[0][1];
+  }
+  return {extent:pose<2?1.5:3.75,regions};
+}
+// The original trace family, from dgulotta/kleinian via original_kleinian.c
+// (isomorphismes/indras-pearls 159d9ebf). Computation stays in binary64
+// until the final centers are packed for the vertex buffer.
+function tracePoints(ar, ai, br, bi, n = 10000) {
+  const add = ([x,y],[u,v]) => [x+u,y+v];
+  const sub = ([x,y],[u,v]) => [x-u,y-v];
+  const neg = ([x,y]) => [-x,-y];
+  const conj = ([x,y]) => [x,-y];
+  const mul = ([x,y],[u,v]) => [x*u-y*v,x*v+y*u];
+  const scale = ([x,y],s) => [x*s,y*s];
+  const norm = ([x,y]) => x*x+y*y;
+  function divide([x,y],[u,v]) {
+    const s=Math.max(Math.abs(u),Math.abs(v));
+    x/=s; y/=s; u/=s; v/=s;
+    const d=u*u+v*v;
+    return [(x*u+y*v)/d,(y*u-x*v)/d];
+  }
+  function sqrt([x,y]) {
+    const r=Math.hypot(x,y);
+    const sign=y<0 || Object.is(y,-0) ? -1 : 1;
+    return [Math.sqrt(Math.max(0,(r+x)/2)),sign*Math.sqrt(Math.max(0,(r-x)/2))];
+  }
+  const inv = ([a,b,c,d]) => [d,neg(b),neg(c),a];
+  const product = ([a,b,c,d],[e,f,g,h]) => [
+    add(mul(a,e),mul(b,g)), add(mul(a,f),mul(b,h)),
+    add(mul(c,e),mul(d,g)), add(mul(c,f),mul(d,h))
+  ];
+  function nilpotent([a,b,c,d]) {
+    const t=scale(add(a,d),0.5);
+    if (norm(b)>=norm(c)) {
+      const s=sqrt(neg(b));
+      return [divide(sub(a,t),s),neg(s)];
+    }
+    const s=sqrt(c);
+    return [s,divide(sub(d,t),s)];
+  }
+  function circle([x,y],[u,v]) {
+    const a=mul(conj(u),x), b=mul(conj(u),y), c=mul(conj(v),x), d=mul(conj(v),y);
+    const h=[add(a,conj(a)),add(b,conj(c)),add(c,conj(b)),add(d,conj(d))];
+    const divisor=sqrt(neg(sub(mul(h[0],h[3]),mul(h[1],h[2]))));
+    return h.flatMap(z=>divide(z,divisor));
+  }
+  const ta=[ar,ai], tb=[br,bi], one=[1,0], i=[0,1];
+  const t=mul(ta,tb), discriminant=sub(mul(t,t),scale(add(mul(ta,ta),mul(tb,tb)),4));
+  const tab=scale(sub(t,sqrt(discriminant)),0.5);
+  const z=divide(mul(sub(tab,[2,0]),tb),
+                 add(sub(mul(tb,tab),scale(ta,2)),mul([0,2],tab)));
+  const hb=scale(tb,0.5), hab=scale(tab,0.5);
+  const b=[sub(hb,i),hb,hb,add(hb,i)];
+  const ab=[hab,divide(sub(hab,one),z),mul(add(hab,one),z),hab];
+  const a=product(ab,inv(b));
+  const generators=[a,b,inv(a),inv(b)];
+  const rows=generators.map((_,j)=>nilpotent([3,0,1,2].map(k=>generators[(j+k)&3]).reduce(product)));
+  const circles=rows.map((row,j)=>circle(row,rows[(j+1)&3]));
+  const matrices=generators.map(g=>g.flat());
+
+  // All three children share one word matrix. An integer label encodes
+  // the word index and the next generator. Reuse the heap across drags.
+  const size=Math.max(4,Math.ceil(n/2)*2);
+  if (!tracePoints.storage || tracePoints.storage.heap.length<size) {
+    tracePoints.storage={
+      heap:new Uint32Array(size), words:new Float64Array(4*size),
+      radii:new Float64Array(2*size)
+    };
+  }
+  const {heap,words,radii}=tracePoints.storage;
+  words.set([1,0,0,0,0,0,1,0]);
+  let count=0, wordCount=1;
+  function extend(label) {
+    const start=(label>>>2)*8, target=wordCount++*8;
+    const m=matrices[label&3];
+    for (let row=0;row<8;row+=4) {
+      const r=start+row;
+      const x=words[r], y=words[r+1], u=words[r+2], v=words[r+3];
+      for (let col=0;col<4;col+=2) {
+        const k=target+row+col;
+        words[k]=(x*m[col]-y*m[col+1])+(u*m[col+4]-v*m[col+5]);
+        words[k+1]=(x*m[col+1]+y*m[col])+(u*m[col+5]+v*m[col+4]);
+      }
+    }
+    return (target/8)*4;
+  }
+
+  // First row of (M inverse)† H (M inverse). Only its first real
+  // coefficient is needed to decide which circle to subdivide next.
+  function transform(label,points,k) {
+    const j=(label>>>2)*8, h=circles[label&3];
+    const x=words[j+6], y=-words[j+7], u=-words[j+4], v=words[j+5];
+    const s=(x*h[0]-y*h[1])+(u*h[4]-v*h[5]);
+    const t=(x*h[1]+y*h[0])+(u*h[5]+v*h[4]);
+    const p=(x*h[2]-y*h[3])+(u*h[6]-v*h[7]);
+    const q=(x*h[3]+y*h[2])+(u*h[7]+v*h[6]);
+    const d=(s*x+t*y)+(p*u+q*v);
+    if (points) {
+      points[k]=((s*words[j+2]-t*words[j+3])-(p*words[j]-q*words[j+1]))/d;
+      points[k+1]=((s*words[j+3]+t*words[j+2])-(p*words[j+1]+q*words[j]))/d;
+    }
+    return Math.abs(d);
+  }
+  function push(label) {
+    let j=count++;
+    const radiusInv=radii[label]=transform(label,null,0);
+    while (j>0) {
+      const parent=(j-1)>>>1;
+      if (!(radiusInv<radii[heap[parent]])) break;
+      heap[j]=heap[parent];
+      j=parent;
+    }
+    heap[j]=label;
+  }
+  function pop() {
+    const label=heap[0], last=heap[--count];
+    let j=0;
+    while (2*j+1<count) {
+      let child=2*j+1;
+      if (child+1<count && radii[heap[child+1]]<=radii[heap[child]]) child++;
+      if (!(radii[heap[child]]<radii[last])) break;
+      heap[j]=heap[child];
+      j=child;
+    }
+    heap[j]=last;
+    return label;
+  }
+  for (let j=0;j<4;j++) push(j);
+  while (count<size) {
+    const label=pop(), child=extend(label);
+    for (let off=3;off<=5;off++) push(child+((label+off)&3));
+  }
+  const points=new Float32Array(2*size);
+  // An escaping word can yield a center beyond the float32 range.
+  // Omit it instead of sending an infinite coordinate to the renderer.
+  let written=0;
+  for (let j=0;j<count;j++) {
+    transform(heap[j],points,written);
+    if (Number.isFinite(points[written]) && Number.isFinite(points[written+1])) written+=2;
+  }
+  return written===points.length ? points : points.subarray(0,written);
+}
+
+// The two APIs use identical arithmetic. The shared part is a small,
+// explicitly typed WGSL subset. Only declarations and type names differ
+// in GLSL. Texture sampling and framebuffer orientation are API-specific.
+// Uniform slots contain frame size and center, scale and mode parameters,
+// selector bounds, sphere and atlas settings, then disks and matrices.
+const orbitCode = `
+fn rot(z:vec2f) -> vec2f {return vec2f(-z.y,z.x);}
+fn cmul(z:vec2f,w:vec2f) -> vec2f {return z.x*w+z.y*rot(w);}
+fn maskit(pos:vec2f) -> vec4f {
+  let p:vec2f=vec2f(pos.x,-pos.y);
+  let mu:vec2f=u[1].zw;
+  let bounds:vec4f=u[2];
+  let shade:vec4f=vec4f(0.025,0.048,0.081,1.0);
+  let radius:f32=dot(p,p);
+  let v:vec3f=vec3f(p,radius)/(radius+1.0);
+  let den:f32=1.0-(v.y+0.5);
+  if(den==0.0){return shade;}
+  var z:vec2f=vec2f(v.x,0.5-v.z)/den;
+  for(var k:i32=0;k<250;k++){
+    let center:f32=mu.x*z.y/mu.y;
+    let qx:f32=(z.x+200.0)-1.0-center;
+    z.x=qx-floor(qx/2.0)*2.0-1.0+center;
+    var uv:vec2f=(z-bounds.xz)/(bounds.yw-bounds.xz);
+    if(bounds.x==0.0){uv=vec2f(0.5*(z.x+1.0),z.y/mu.y);}
+    let branch:vec3f=readMap(uv).rgb;
+    if(branch.g>0.0){z.x+=2.0;}
+    if(branch.b>0.0){z.x-=2.0;}
+    if(z.y<0.0 || z.y>mu.y){
+      let t:f32=sqrt(min(1.0,f32(k*k)/175.0));
+      var col:vec3f=mix(vec3f(1.00,0.856,0.62),vec3f(0.83,0.22,0.12),t);
+      if(z.y>mu.y){col=mix(vec3f(0.064,0.172,0.323),vec3f(0.28,0.88,0.84),t);}
+      return vec4f(col/(1.0+0.1*round(max(-z.y,z.y-mu.y))),1.0);
+    }
+    var q:vec2f=z;
+    var num:vec2f=vec2f(1.0,0.0);
+    if(branch.r>0.0){q=z-mu;}else{num+=cmul(mu,q);}
+    let n:f32=dot(q,q);
+    if(n==0.0){break;}
+    z=cmul(vec2f(q.x,-q.y)/n,num);
+  }
+  return shade;
+}
+fn containsDisk(p:vec2f,disk:vec3f) -> bool {
+  return disk.z>0.0 && distance(p,disk.xy)<=disk.z;
+}
+fn seedColor(pt:vec2f,mirror:bool) -> vec4f {
+  var p:vec2f=pt;
+  if(u[4].z<0.0){p.y=-abs(p.y);}
+  for(var i:i32=0;i<4;i++){
+    let disk:vec3f=u[i+4].xyz;
+    if(containsDisk(p,disk) || (mirror && (containsDisk(vec2f(-p.x,p.y),disk) || containsDisk(vec2f(p.x,-p.y),disk)))){
+      return vec4f(f32(i)/255.0,0.0,1.0,1.0);
+    }
+  }
+  return vec4f(0.0);
+}
+// Both textures store their first row at positive geometric y. The
+// feedback map deliberately samples the previous pass at increasing v.
+fn updateAtlas(uv:vec2f,seed:bool) -> vec4f {
+  let extent:f32=u[3].z;
+  let p:vec2f=(uv*2.0-vec2f(1.0))*extent;
+  if(seed){return seedColor(p,false);}
+  var image:vec2f=p;
+  for(var i:i32=0;i<4;i++){
+    if(i==0 && u[4].z<0.0 && p.y>0.0){break;}
+    if(containsDisk(p,u[i+4].xyz)){
+      let a:vec4f=u[i+8];
+      let b:vec4f=u[i+12];
+      let num:vec2f=cmul(a.xy,p)+a.zw;
+      let den:vec2f=cmul(b.xy,p)+b.zw;
+      let n:f32=dot(den,den);
+      if(n==0.0){return readMap(uv);}
+      image=cmul(num,vec2f(den.x,-den.y)/n);
+      break;
+    }
+  }
+  var src:vec4f=vec4f(0.0);
+  if(max(abs(image.x),abs(image.y))>extent){
+    src=seedColor(image,true);
+  }else{
+    src=readMap((image+vec2f(extent))/(2.0*extent));
+  }
+  if(src.a==1.0){return vec4f(src.r,src.g+1.0/255.0,src.ba);}
+  return readMap(uv);
+}
+fn projectAtlas(pt:vec2f) -> vec4f {
+  let extent:f32=u[3].z;
+  var pos:vec2f=pt/extent;
+  var base:vec3f=vec3f(0.055,0.068,0.09);
+  var light:f32=1.0;
+  if(u[1].y>0.0){
+    let r:f32=dot(pt,pt);
+    if(r>1.0){return vec4f(base,1.0);}
+    let nz:f32=sqrt(max(0.0,1.0-r));
+    let a:f32=u[3].x;
+    let b:f32=u[3].y;
+    let ty:f32=-cos(b)*nz-sin(b)*pt.y;
+    let tz:f32=-sin(b)*nz+cos(b)*pt.y;
+    let xy:vec2f=vec2f(cos(a)*pt.x-sin(a)*ty,sin(a)*pt.x+cos(a)*ty);
+    light=0.58+0.42*nz;
+    base+=light*vec3f(0.08,0.09,0.10);
+    if(1.0-tz<=0.000001){return vec4f(base,1.0);}
+    pos=xy/(extent*(1.0-tz));
+  }
+  if(max(abs(pos.x),abs(pos.y))>1.0){return vec4f(base,1.0);}
+  // Both backends store the native GLES atlas upside down, cancelling its display reflection.
+  let state:vec4f=readMap(vec2f(0.5+0.5*pos.x,0.5+0.5*pos.y));
+  let region:f32=round(state.r*255.0);
+  var paint:vec3f=vec3f(0.23,0.82,0.94);
+  if(region==1.0){paint=vec3f(1.0,0.43,0.24);}
+  if(region==2.0){paint=vec3f(0.69,0.57,1.0);}
+  if(region>=3.0){paint=vec3f(0.79,0.91,0.35);}
+  let depth:f32=clamp(255.0*state.g/u[3].w,0.0,1.0);
+  return vec4f(mix(base,paint*light*mix(0.5,1.0,depth),state.a),1.0);
+}
+fn world(pixel:vec2f) -> vec2f {
+  return (2.0*pixel-u[0].xy)*(u[1].x/min(u[0].x,u[0].y))+u[0].zw;
+}
+fn traceVertex(center:vec2f,id:i32) -> vec4f {
+  var corner:vec2f=vec2f(-1.0);
+  if(id==1 || id==3 || id==4){corner.x=1.0;}
+  if(id==2 || id==4 || id==5){corner.y=1.0;}
+  let span:f32=min(u[0].x,u[0].y);
+  let pt:vec2f=(center-u[0].zw)*(span/u[1].x);
+  let size:f32=clamp(span/370.0,1.35,4.0);
+  return vec4f((pt+size*corner)/u[0].xy,0.0,1.0);
+}
+`;
+const wgsl = `
+@group(0) @binding(0) var<uniform> u:array<vec4f,16>;
+@group(0) @binding(1) var field:texture_2d<f32>;
+@group(0) @binding(2) var linearClamp:sampler;
+fn readMap(uv:vec2f) -> vec4f {
+  return textureSampleLevel(field,linearClamp,uv,0.0);
+}
+`+orbitCode+`
+@vertex fn fullscreen(@builtin(vertex_index) n:u32) -> @builtin(position) vec4f {
+  return vec4f(select(-1.0,3.0,n==1u),select(-1.0,3.0,n==2u),0.0,1.0);
+}
+@vertex fn points(@location(0) c:vec2f, @builtin(vertex_index) n:u32) -> @builtin(position) vec4f {
+  return traceVertex(c,i32(n));
+}
+@fragment fn ink() -> @location(0) vec4f {return vec4f(0.0,0.0,0.0,1.0);}
+@fragment fn mask(@builtin(position) p:vec4f) -> @location(0) vec4f {
+  return maskit(world(vec2f(p.x,u[0].y-p.y)));
+}
+@fragment fn display(@builtin(position) p:vec4f) -> @location(0) vec4f {
+  return projectAtlas(world(vec2f(p.x,u[0].y-p.y)));
+}
+@fragment fn seedPass(@builtin(position) p:vec4f) -> @location(0) vec4f {
+  return updateAtlas(vec2f(p.x,u[1].z-p.y)/u[1].z,true);
+}
+@fragment fn stepPass(@builtin(position) p:vec4f) -> @location(0) vec4f {
+  return updateAtlas(vec2f(p.x,u[1].z-p.y)/u[1].z,false);
+}
+`;
+// Translate declarations only. Keep the expressions and control flow shared.
+const glsl = orbitCode
+  .replace(/fn (\w+)\(([^)]*)\) -> (\w+)/g,(_,name,args,type)=>
+    type+' '+name+'('+args.replace(/(\w+):(\w+)/g,'$2 $1')+')')
+  .replace(/(?:var|let) (\w+):(\w+)/g,'$2 $1')
+  .replace(/\bvec([234])f\b/g,'vec$1').replace(/\bi32\b/g,'int').replace(/\bf32\b/g,'float');
+const glHead = `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec4 u[16];
+uniform int stage;
+`;
+const glVertex=glHead+glsl.slice(glsl.indexOf('vec4 traceVertex'))+`
+layout(location=0) in vec2 center;
+void main(){
+  if(stage==4){gl_Position=traceVertex(center,gl_VertexID);}
+  else gl_Position=vec4(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0,0.0,1.0);
+}`;
+const glFragment=glHead+`
+uniform highp sampler2D field;
+out vec4 color;
+vec4 readMap(vec2 uv){return textureLod(field,uv,0.0);}
+`+glsl+`
+void main(){
+  if(stage==0){color=maskit(world(gl_FragCoord.xy));}
+  else if(stage==1 || stage==2){
+    color=updateAtlas(vec2(gl_FragCoord.x,u[1].z-gl_FragCoord.y)/u[1].z,stage==1);
+  }else if(stage==3){color=projectAtlas(world(gl_FragCoord.xy));}
+  else color=vec4(0.0,0.0,0.0,1.0);
+}
+`;
+
+const atlasSize=768;
+async function gpuEngine(canvas,onError) {
+  const adapter=await navigator.gpu?.requestAdapter();
+  if(!adapter) throw Error('No WebGPU adapter');
+  const device=await adapter.requestDevice();
+  let disposed=false;
+  device.lost.then(info=>{if(!disposed) onError(Error(info.message||'WebGPU device lost'));});
+  device.addEventListener('uncapturederror',e=>{if(!disposed) onError(e.error);});
+  try{
+    const format=navigator.gpu.getPreferredCanvasFormat();
+    const module=device.createShaderModule({code:wgsl});
+    const layout=device.createBindGroupLayout({entries:[
+      {binding:0,visibility:GPUShaderStage.VERTEX|GPUShaderStage.FRAGMENT,buffer:{type:'uniform'}},
+      {binding:1,visibility:GPUShaderStage.FRAGMENT,texture:{}},
+      {binding:2,visibility:GPUShaderStage.FRAGMENT,sampler:{}}
+    ]});
+    const pipelineLayout=device.createPipelineLayout({bindGroupLayouts:[layout]});
+    const pipelines=await Promise.all(['mask','seedPass','stepPass','display','ink'].map((entryPoint,i)=>
+      device.createRenderPipelineAsync({
+        layout:pipelineLayout,
+        vertex:{module,entryPoint:i===4?'points':'fullscreen',buffers:i===4?[{
+          arrayStride:8,stepMode:'instance',attributes:[{shaderLocation:0,offset:0,format:'float32x2'}]
+        }]:[]},
+        fragment:{module,entryPoint,targets:[{format:i===1||i===2?'rgba8unorm':format}]}
+      })));
+    const context=canvas.getContext('webgpu');
+    if(!context) throw Error('No WebGPU context');
+    context.configure({device,format,alphaMode:'opaque'});
+    const uniforms=device.createBuffer({size:256,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+    const points=device.createBuffer({size:80000,usage:GPUBufferUsage.VERTEX|GPUBufferUsage.COPY_DST});
+    const sampler=device.createSampler({magFilter:'linear',minFilter:'linear'});
+    function field(w,h,usage){
+      const texture=device.createTexture({size:[w,h],format:'rgba8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|usage});
+      const view=texture.createView();
+      const bind=device.createBindGroup({layout,entries:[
+        {binding:0,resource:{buffer:uniforms}},{binding:1,resource:view},{binding:2,resource:sampler}
+      ]});
+      return {texture,view,bind,w,h};
+    }
+    const atlas=[0,1].map(()=>field(atlasSize,atlasSize,GPUTextureUsage.RENDER_ATTACHMENT));
+    let selector,encoder;
+    return {
+      uploadMap(w,h,rgba) {
+        if(!selector || w!==selector.w || h!==selector.h) {
+          selector?.texture.destroy();
+          selector=field(w,h,GPUTextureUsage.COPY_DST);
+        }
+        device.queue.writeTexture({texture:selector.texture},rgba,{bytesPerRow:w*4},[w,h]);
+      },
+      uploadPoints(data){device.queue.writeBuffer(points,0,data);},
+      begin(u){
+        device.queue.writeBuffer(uniforms,0,u);
+        encoder=device.createCommandEncoder();
+      },
+      pass(stage,source,target,count) {
+        const view=target===undefined?context.getCurrentTexture().createView():atlas[target].view;
+        const pass=encoder.beginRenderPass({colorAttachments:[{
+          view,loadOp:'clear',clearValue:[1,1,1,1],storeOp:'store'
+        }]});
+        pass.setPipeline(pipelines[stage]);
+        pass.setBindGroup(0,(stage===0?selector:atlas[source]).bind);
+        if(stage===4){pass.setVertexBuffer(0,points);pass.draw(6,count);}
+        else pass.draw(3);
+        pass.end();
+      },
+      end(){device.queue.submit([encoder.finish()]);},
+      destroy(){disposed=true; context.unconfigure();device.destroy();}
+    };
+  }catch(error){disposed=true;device.destroy();throw error;}
+}
+function glEngine(canvas,onError){
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true,depth:false});
+  if(!gl) throw Error('No WebGL 2 context');
+  function lost(e){e.preventDefault();onError(Error('WebGL 2 context lost'));}
+  canvas.addEventListener('webglcontextlost',lost);
+  const program=gl.createProgram();
+  for(const [type,code] of [[gl.VERTEX_SHADER,glVertex],[gl.FRAGMENT_SHADER,glFragment]]){
+    const shader=gl.createShader(type);
+    gl.shaderSource(shader,code);gl.compileShader(shader);
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(program,shader);gl.deleteShader(shader);
+  }
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const loc=gl.getUniformLocation(program,'u[0]'),stageLoc=gl.getUniformLocation(program,'stage');
+  gl.uniform1i(gl.getUniformLocation(program,'field'),0);
+  gl.disable(gl.DITHER);
+  const points=gl.createBuffer(),vao=gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER,points);
+  gl.bufferData(gl.ARRAY_BUFFER,80000,gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,8,0);
+  gl.vertexAttribDivisor(0,1);
+  gl.bindVertexArray(null);
+  const framebuffer=gl.createFramebuffer();
+  function allocate(w,h){
+    const tex=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,tex);
+    for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,key,gl.LINEAR);
+    for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE);
+    if(w) gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h);
+    return tex;
+  }
+  const atlas=[allocate(atlasSize,atlasSize),allocate(atlasSize,atlasSize)],selector=allocate();
+  return {
+    uploadMap(w,h,rgba){
+      gl.bindTexture(gl.TEXTURE_2D,selector);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+    },
+    uploadPoints(data){
+      gl.bindBuffer(gl.ARRAY_BUFFER,points);
+      gl.bufferSubData(gl.ARRAY_BUFFER,0,data);
+    },
+    begin(u){gl.uniform4fv(loc,u);},
+    pass(stage,source,target,count){
+      gl.uniform1i(stageLoc,stage);
+      gl.bindTexture(gl.TEXTURE_2D,stage===0?selector:atlas[source]);
+      if(target===undefined) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+        gl.viewport(0,0,canvas.width,canvas.height);
+      }else{
+        gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,atlas[target],0);
+        gl.viewport(0,0,atlasSize,atlasSize);
+      }
+      if(stage===4){
+        gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.bindVertexArray(vao);gl.drawArraysInstanced(gl.TRIANGLES,0,6,count);gl.bindVertexArray(null);
+      }else gl.drawArrays(gl.TRIANGLES,0,3);
+    },
+    end(){},
+    destroy(){
+      canvas.removeEventListener('webglcontextlost',lost);
+      for(const tex of [...atlas,selector])gl.deleteTexture(tex);
+      gl.deleteFramebuffer(framebuffer);gl.deleteVertexArray(vao);
+      gl.deleteBuffer(points);gl.deleteProgram(program);
+    }
+  };
+}
+
+async function create(canvas,backend,onError=console.error) {
+  const engine=backend==='webgpu'?await gpuEngine(canvas,onError):glEngine(canvas,onError);
+  const u=new Float32Array(64);
+  let lastTick=-1,map,bounds,atlasPose=-1,current=0,complete=0,traceKey='',count=0;
+  function draw({mode='maskit',x=0,y=0,scale=1.1,tick=0,pose=0,levels=12,
+                 sphere=false,yaw=0,pitch=0,ar=2.2,ai=0,br=2.2,bi=0,cloud:supplied}={}) {
+    u.set([canvas.width,canvas.height,x,y,scale,0,0,0]);
+    if(mode==='maskit'){
+      const {re,im}=parameters(tick);
+      if(lastTick!==tick){
+        if(!map){
+          map=typeof OffscreenCanvas==='function'?new OffscreenCanvas(1,1):document.createElement('canvas');
+          map.getContext('2d',{willReadFrequently:true});
+        }
+        bounds=classifier(map,tick);
+        const pixels=map.getContext('2d').getImageData(0,0,map.width,map.height).data;
+        engine.uploadMap(map.width,map.height,new Uint8Array(pixels.buffer,pixels.byteOffset,pixels.byteLength));
+        lastTick=tick;
+      }
+      u.set([re,im,...bounds],6);
+      engine.begin(u);engine.pass(0,0);
+    }else if(mode==='feedback'){
+      const {extent,regions}=feedbackScene(pose);
+      if(sphere) u[2]=u[3]=0;
+      u.set([sphere?1:0,atlasSize],5);
+      u.set([yaw,pitch,extent,levels],12);
+      regions.forEach((values,i)=>values.forEach((v,j)=>u.set(v,16+4*i+16*j)));
+      engine.begin(u);
+      if(pose!==atlasPose || levels<complete){
+        current=0;complete=1;atlasPose=pose;
+        engine.pass(1,1,0);
+      }
+      while(complete<levels){
+        engine.pass(2,current,1-current);current=1-current;complete++;
+      }
+      engine.pass(3,current);
+    }else if(mode==='trace'){
+      const key=[ar,ai,br,bi].join(',');
+      if(key!==traceKey){
+        const cloud=supplied??tracePoints(ar,ai,br,bi);
+        count=cloud.length/2;
+        engine.uploadPoints(cloud);traceKey=key;
+      }
+      engine.begin(u);engine.pass(4,0,undefined,count);
+    }else throw Error('Unknown scene '+mode);
+    engine.end();
+  }
+  return {draw,destroy:engine.destroy};
+}
+return {presets,poses,parameters,create,tracePoints};
+})();
+
+</script>
+<script>(() => {
+'use strict';
+const el = id => document.getElementById(id);
+const all = selector => Array.from(document.querySelectorAll(selector));
+const setPressed = (button,value) => button.setAttribute('aria-pressed',String(value));
+const clamp = (n,lo,hi) => Math.max(lo,Math.min(hi,n));
+let canvas = el('portrait'), renderer, active='maskit', pending=0, settleTimer;
+
+const force = new URLSearchParams(location.search).get('renderer');
+const initial = () => ({
+  maskit: {mode:'maskit',tick:99,x:0,y:0,scale:1.10},
+  trace: {mode:'trace',ar:2.2,ai:0,br:2.2,bi:0,x:0,y:0,scale:1.24},
+  feedback:{mode:'feedback',pose:0,levels:12,sphere:false,x:0,y:0,scale:1.56,yaw:0,pitch:0}
+});
+const states = initial();
+let scene = states[active], planeScale=1.56, sphereScale=1.1;
+const diskNames=['a','b'];
+const format = (n,places) => (Math.abs(n)<.5*10**-places?0:n).toFixed(places).replace('-','−');
+const complex = (x,y,k=3) => format(x,k)+(y<-.5*10**-k?' − ':' + ')+format(Math.abs(y),k)+'i';
+function message(s) {el('message').textContent=s;el('message').hidden=!s;}
+function error(err) {
+  console.error(err);
+  message('Could not draw this view. '+err.message);
+  el('backend').textContent='Drawing paused';
+}
+async function start() {
+  const choices = ['webgpu','webgl2'].includes(force)?[force]:['webgpu','webgl2'];
+  for (const name of choices){
+    if (name==='webgpu' && !navigator.gpu && choices.length>1) continue;
+    try {
+      const next = canvas.cloneNode(false);
+      let live=false;
+      const engine = await Pearls.create(next,name,err=>{
+        if (live && next===canvas) {
+          live=false;
+          if (name==='webgpu' && force!=='webgpu') {
+            renderer=null;
+            startGL();
+          } else error(err);
+        }
+      });
+      canvas.replaceWith(next);canvas=next;live=true;
+      renderer=engine;
+      el('backend').textContent=name==='webgpu'?'WebGPU':'WebGL 2';
+      bindCanvas(canvas);
+      resize();render();message('');return;
+    } catch(err) {
+      if (name===choices.at(-1)) error(err);
+      else console.warn('WebGPU unavailable, trying WebGL 2.',err.message);
+    }
+  }
+}
+async function startGL(){
+  const next=canvas.cloneNode(false);
+  try {
+    renderer=await Pearls.create(next,'webgl2',error);
+    canvas.replaceWith(next);canvas=next;
+    bindCanvas(canvas);
+    el('backend').textContent='WebGL 2';resize();render();message('');
+  }catch(e){error(e);}
+}
+function resize(moving=false) {
+  const {width,height}=el('field').getBoundingClientRect();
+  if(!width||!height)return;
+  // Reduce the sample count while dragging a costly orbit. The last frame
+  // always uses the full resolution allowed by the static pixel budget.
+  const budget=moving && active==='maskit'?370000:2500000;
+  const ratio=Math.min(devicePixelRatio||1,2,Math.sqrt(budget/(width*height)),4096/Math.max(width,height));
+  const w=Math.max(1,Math.round(width*ratio)), h=Math.max(1,Math.round(height*ratio));
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+}
+function render(){
+  if(!renderer)return;
+  const frame=active==='trace'?traceScene(scene):scene;
+  if(!frame)return;
+  renderer.draw(frame);
+  const view=scene.sphere?'Rotation '+Math.round(scene.yaw*180/Math.PI)+'° · '+Math.round(scene.pitch*180/Math.PI)+'°':'Centre '+complex(scene.x,scene.y,2);
+  el('position').textContent=view;
+}
+let moving=false;
+function paint(quick=false){
+  moving=quick;
+  clearTimeout(settleTimer);
+  if(quick)settleTimer=setTimeout(()=>paint(),140);
+  if(!pending)pending=requestAnimationFrame(()=>{
+    pending=0;
+    try{resize(moving);render();}catch(e){error(e);}
+  });
+}
+function fit() {
+  scene.x=0;scene.y=0;
+  if(active==='feedback'){
+    scene.yaw=0;scene.pitch=0;
+    planeScale=scene.pose<2?1.56:3.75;sphereScale=1.1;
+    scene.scale=scene.sphere?sphereScale:planeScale;
+  }else scene.scale=initial()[active].scale;
+  paint();
+}
+function range(input,value) {
+  input.value=value;
+  input.style.setProperty('--fill',100*(value-input.min)/(input.max-input.min)+'%');
+}
+function updateUI(quick=false){
+  for (const mode of Object.keys(states)) el(mode).hidden=mode!==active;
+  for (const b of all('[data-mode]')) setPressed(b,b.dataset.mode===active);
+  if(active==='maskit'){
+    const {re,im,p,q}=Pearls.parameters(scene.tick);
+    el('mu').textContent='μ = '+format(re,2)+' + '+format(im,5)+'i';
+    el('fraction').textContent='Farey word  '+p+' / '+(p?q:1);
+    range(el('tick'),scene.tick);
+    el('tick').setAttribute('aria-valuetext',format(re,2));
+    for (const b of el('marks').children) b.classList.toggle('current',Number(b.dataset.tick)===scene.tick);
+  } else if(active==='feedback'){
+    setPressed(el('plane'),!scene.sphere);setPressed(el('sphere'),scene.sphere);
+    el('pose').value=scene.pose;
+    range(el('levels'),scene.levels);
+    el('depth').textContent=scene.levels;
+  } else {
+    all('.disk').forEach((disk,i)=>{
+      const prefix=diskNames[i],x=scene[prefix+'r'],y=scene[prefix+'i'];
+      disk.firstElementChild.style.left=(50+50*(x-2.2)/.36)+'%';
+      disk.firstElementChild.style.top=(50-50*y/.36)+'%';
+      el(i?'valB':'valA').textContent=complex(x,y);
+      disk.setAttribute('aria-label','Trace '+prefix.toUpperCase()+' '+complex(x,y)+'. Use arrow keys to adjust.');
+    });
+  }
+  el('instructions').textContent=scene.sphere?'Drag to rotate · Pinch or scroll to zoom':
+    active==='trace'?'Drag either disk to change a trace · Drag the picture to pan':'Drag to pan · Pinch or scroll to zoom';
+  paint(quick);
+}
+function show(mode){
+  pointers.clear();active=mode;scene=states[mode];updateUI();
+}
+for (const b of all('[data-mode]'))b.onclick=()=>show(b.dataset.mode);
+for (const [i,name] of Pearls.poses.entries())el('pose').add(new Option(name,i));
+for (const {tick,name} of Pearls.presets){
+  const b=document.createElement('button'); b.textContent=name;b.dataset.tick=tick;
+  b.style.left=tick/2+'%';b.title='Set real part to '+name;
+  b.onclick=()=>{scene.tick=tick; updateUI();};
+  el('marks').appendChild(b);
+}
+el('tick').oninput=e=>{scene.tick=+e.target.value;updateUI(true);};
+el('levels').oninput=e=>{scene.levels=+e.target.value;updateUI(true);};
+el('pose').onchange=e=>{scene.pose=+e.target.value;fit();updateUI();};
+function project(sphere){
+  if (scene.sphere===sphere)return;
+  if (sphere){planeScale=scene.scale;scene.scale=sphereScale;}
+  else {sphereScale=scene.scale;scene.scale=planeScale;}
+  scene.sphere=sphere;
+  updateUI();
+}
+el('plane').onclick=()=>project(false);el('sphere').onclick=()=>project(true);
+el('reset').onclick=()=>{states[active]=initial()[active];show(active);fit();};
+el('fit').onclick=fit;
+for (const b of all('[data-try]')) b.onclick=()=>{
+  const mode=b.dataset.try;
+  states[mode]=initial()[mode];show(mode);
+  if(mode==='maskit') scene.tick=100;
+  if(mode==='feedback'){scene.pose=4;scene.sphere=true;}
+  fit();
+  if(mode==='feedback'){scene.yaw=.7;scene.pitch=.5;}
+  updateUI();
+  el('explorer').scrollIntoView();canvas.focus({preventScroll:true});
+};
+
+// Keep the most recent drag sample. At most one reconstruction is in flight.
+// The renderer also has a synchronous path for local files with blocked workers.
+let worker=null, computing=false, completed, disabled=false;
+function traceScene(current){
+  if(disabled || typeof Worker!=='function')return current;
+  if(!worker){
+    const url=URL.createObjectURL(new Blob([Pearls.tracePoints.toString(),
+      '\nonmessage=({data})=>{const points=tracePoints(...data);postMessage({params:data,points},[points.buffer]);};'
+    ],{type:'text/javascript'}));
+    try{
+      worker=new Worker(url);
+      worker.onerror=e=>{e.preventDefault();worker.terminate();worker=null;disabled=true;paint();};
+      worker.onmessage=e=>{
+        completed=e.data;computing=false;
+        if(active==='trace')paint();
+      };
+    }catch{disabled=true;return current;}
+    finally{URL.revokeObjectURL(url);}
+  }
+  const params=[current.ar,current.ai,current.br,current.bi];
+  const fresh=completed&&params.every((v,i)=>v===completed.params[i]);
+  if(!fresh&&!computing){computing=true;worker.postMessage(params);}
+  if(!completed)return null;
+  const [ar,ai,br,bi]=completed.params;
+  return {...current,ar,ai,br,bi,cloud:completed.points};
+}
+
+const pointers=new Map();
+function pan(dx,dy){
+  const span=Math.min(canvas.clientWidth,canvas.clientHeight);
+  if(scene.sphere){
+    scene.yaw=(scene.yaw+dx*Math.PI*scene.scale/span)%(Math.PI*2);
+    scene.pitch=(scene.pitch-dy*Math.PI*scene.scale/span)%(Math.PI*2);
+  }else{
+    scene.x-=2*dx*scene.scale/span;
+    scene.y+=2*dy*scene.scale/span;
+  }
+}
+function zoom(factor,anchor){
+  const old=scene.scale;
+  scene.scale=clamp(old*factor,scene.sphere?.2:.002,scene.sphere?2.4:15);
+  if(anchor&&!scene.sphere){
+    const box=canvas.getBoundingClientRect(),k=2*(old-scene.scale)/Math.min(box.width,box.height);
+    scene.x+=k*(anchor[0]-box.left-box.width/2);
+    scene.y-=k*(anchor[1]-box.top-box.height/2);
+  }
+  paint(!!anchor);
+}
+el('minus').onclick=()=>zoom(1.32);
+el('plus').onclick=()=>zoom(1/1.32);
+function measure(){
+  const [a,b]=pointers.values();
+  if(!b)return [...a,0];
+  return [(a[0]+b[0])/2,(a[1]+b[1])/2,Math.hypot(a[0]-b[0],a[1]-b[1])];
+}
+function bindCanvas(c){
+  c.onpointerdown=e=>{
+    if(e.button!==0||pointers.size>=2)return;
+    pointers.set(e.pointerId,[e.clientX,e.clientY]);c.setPointerCapture(e.pointerId);
+  };
+  c.onpointermove=e=>{
+    if(!pointers.has(e.pointerId))return;
+    const before=measure();
+    pointers.set(e.pointerId,[e.clientX,e.clientY]);
+    const after=measure();
+    pan(after[0]-before[0],after[1]-before[1]);
+    if(before[2]>3&&after[2]>3)zoom(before[2]/after[2],after);
+    else paint(true);
+  };
+  c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{
+    if(pointers.delete(e.pointerId))paint();
+  };
+  c.addEventListener('wheel',e=>{
+    e.preventDefault();
+    zoom(Math.exp(clamp(e.deltaY*(e.deltaMode===0?.0015:.04),-.6,.6)),[e.clientX,e.clientY]);
+  },{passive:false});
+  c.onkeydown=e=>{
+    const a={ArrowLeft:[28,0],ArrowRight:[-28,0],ArrowDown:[0,-28],ArrowUp:[0,28]}[e.key];
+    if(a){pan(...a);paint();}
+    else if(e.key==='+'||e.key==='=')zoom(.8);
+    else if(e.key==='-')zoom(1.25);
+    else if(e.key==='Home')fit();
+    else return;
+    e.preventDefault();
+  };
+}
+all('.disk').forEach((disk,index)=>{
+  const name=diskNames[index];
+  let owner=null;
+  function setTrace(x,y){
+    const norm=Math.max(1,Math.hypot(x,y));
+    scene[name+'r']=2.2+.36*x/norm;scene[name+'i']=.36*y/norm;
+    updateUI(true);
+  }
+  function move(e){
+    if(e.pointerId!==owner||active!=='trace')return;
+    const box=disk.getBoundingClientRect();
+    setTrace(2*(e.clientX-box.left)/box.width-1,1-2*(e.clientY-box.top)/box.height);
+  }
+  disk.onpointerdown=e=>{
+    if(e.button!==0||owner!==null)return;
+    owner=e.pointerId;disk.setPointerCapture(owner);move(e);
+  };
+  disk.onpointermove=move;
+  disk.onpointerup=disk.onpointercancel=disk.onlostpointercapture=e=>{
+    if(owner===e.pointerId){owner=null;paint();}
+  };
+  disk.onkeydown=e=>{
+    const dir={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
+    if(!dir)return;
+    e.preventDefault();
+    setTrace((scene[name+'r']-2.2+.005*dir[0])/.36,(scene[name+'i']+.005*dir[1])/.36);
+  };
+});
+new ResizeObserver(()=>paint()).observe(el('field'));
+updateUI();start();
+})();
+</script>
+</body>
+</html>
