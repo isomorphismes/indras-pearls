@@ -318,14 +318,22 @@ jobs:
             build/ick/armeabi-v7a/libindras-original-kleinian.so \
             | grep -q 'indras_original_kleinian_ndk_probe'
 
+      - name: Reject unexpected native and DEX archive entries in fixtures
+        run: python3 ci/test_native_apk.py -v
+
       - name: Build actual ARMv7 APK with ICK production core
         run: |
-          set -euxo pipefail
-          gradle --no-daemon :android:app:assembleDebug \
+          set -euo pipefail
+          sdk_root="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          tools="$sdk_root/build-tools/36.0.0"
+          gradle --no-daemon :android:app:processDebugResources :android:app:mergeDebugNativeLibs \
             -PickArmv7=true \
             -PickOriginalKleinianObject="$GITHUB_WORKSPACE/build/ick/armeabi-v7a/original_kleinian.o"
-          cp android/app/build/outputs/apk/debug/app-debug.apk \
-            build/indras-pearls-ick-armeabi-v7a-debug.apk
+          python3 ci/native_apk.py assemble android/app/build/intermediates build/native-unsigned.apk
+          "$tools/zipalign" -P 16 4 build/native-unsigned.apk build/native-aligned.apk
+          "$tools/apksigner" sign --ks "$INDRAS_TEST_KEYSTORE" --ks-key-alias "$INDRAS_TEST_KEY_ALIAS" \
+            --ks-pass env:INDRAS_TEST_KEYSTORE_PASSWORD --key-pass env:INDRAS_TEST_KEY_PASSWORD \
+            --out build/indras-pearls-ick-armeabi-v7a-debug.apk build/native-aligned.apk
 
       - name: Inspect packaged ICK APK
         run: |
@@ -334,10 +342,7 @@ jobs:
           sdk_root="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           llvm_bin="$sdk_root/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin"
 
-          unzip -Z1 "$apk" | tee build/ick-apk-files.txt
-          test "$(grep -c '^lib/armeabi-v7a/libindras_pearls.so$' build/ick-apk-files.txt)" -eq 1
-          ! grep -E '^lib/(arm64-v8a|x86|x86_64)/' build/ick-apk-files.txt
-          ! grep -E '(^|/)classes[0-9]*\.dex$' build/ick-apk-files.txt
+          python3 ci/native_apk.py verify "$apk" build/ick-apk-files.txt
 
           unzip -p "$apk" lib/armeabi-v7a/libindras_pearls.so \
             > build/ick/armeabi-v7a/libindras_pearls-packaged.so

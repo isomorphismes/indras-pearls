@@ -33,12 +33,16 @@ The normal APK retains its three ABIs and API 26 floor, inherited Fortify 2,
 stack protection, format checks, and debug information. ARMv7 retains Thumb-2,
 NEON, and Android softfp; ARM64 reserves Android's x18 register. The separate
 freestanding ARMv7 core remains a distinct build and passes the original strict
-API-21 standalone link probe before Gradle packages it with ICK-produced
-application glue. GNU `readelf` retains the original ARM attribute oracle;
+API-21 standalone link probe before packaging with ICK-produced application glue. GNU `readelf` retains the original ARM attribute oracle;
 NDK tools inspect the linked and packaged ELF files.
 
-Gradle still packages the existing native application with its existing package
-and version. No application Java/Kotlin or DEX is introduced. Local native
+The ordinary three-ABI app retains Gradle packaging, which can generate a
+resource DEX even for a NativeActivity. For the ARMv7-only qualification,
+the build takes the processed resource archive and the merged native library
+before DEX packaging. It aligns the native archive, signs it with the same
+test identity and inspects its final entries. The check rejects every DEX
+and requires exactly one native payload, `lib/armeabi-v7a/libindras_pearls.so`.
+The host fixtures in `ci/test_native_apk.py` use synthetic archives. Local native
 compile/link qualification is separate from the finished-APK signer and emulator
 checks in the exact-head workflow.
 
