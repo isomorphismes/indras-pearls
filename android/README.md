@@ -18,17 +18,33 @@ outside the controls retains the existing camera behavior.
 
 ## Build and signing boundaries
 
-The ARMv7 production-core stage uses ICK C at
-`ea034a574097e81d1027660b39c3e1c185d11b80`, with Thumb instructions and the
-Android softfp calling convention. Android NDK `29.0.14206865` compiles the
-platform/control glue and links the ICK object against Android/EGL/GLES/Bionic.
-The emulator and host-test C stages currently use that NDK. Gradle packages the
-existing native application; no application Java/Kotlin or DEX is introduced.
+The maintained host-test frontend remains ICK at
+`c61e448251744a2f40ad743ebef1a027bdcd2f9d`. Android application C uses ICK
+`fbe86e23d55cfec2000c08e61deea2a407fd7175` through the assembler-capability-qualified shared producer
+`isomorphisms/ai-ci@f6d825d15cd3c0c34ae1b43240a463ff5d343090`. Compiler-stage restoration uses
+the matching interface; no application C is substituted through NDK Clang.
+Every application-owned C translation unit is compiled to assembly by ICK;
+Android NDK `29.0.14206865` assembles it and links Android/EGL/GLES/Bionic.
+Unmodified NDK NativeActivity glue remains an NDK C stage. Those upstream,
+assembler, and platform-link stages remain explicitly declared qualification
+gaps in `ci/build-toolchain.tsv`.
 
-The ICK qualification on this branch covers the freestanding ARMv7 mathematics
-object. Qualification of the Android platform glue, final platform link, and
-x86_64 emulator/host stages through ICK remains absent. Those stages currently
-use NDK; this is a qualification gap, not proof that ICK cannot implement them.
+The normal APK retains its three ABIs and API 26 floor, inherited Fortify 2,
+stack protection, format checks, and debug information. ARMv7 retains Thumb-2,
+NEON, and Android softfp; ARM64 reserves Android's x18 register. The separate
+freestanding ARMv7 core remains a distinct build and passes the original strict
+API-21 standalone link probe before packaging with ICK-produced application glue. GNU `readelf` retains the original ARM attribute oracle;
+NDK tools inspect the linked and packaged ELF files.
+
+The ordinary three-ABI app retains Gradle packaging, which can generate a
+resource DEX even for a NativeActivity. For the ARMv7-only qualification,
+the build takes the processed resource archive and the merged native library
+before DEX packaging. It aligns the native archive, signs it with the same
+test identity and inspects its final entries. The check rejects every DEX
+and requires exactly one native payload, `lib/armeabi-v7a/libindras_pearls.so`.
+The host fixtures in `ci/test_native_apk.py` use synthetic archives. Local native
+compile/link qualification is separate from the finished-APK signer and emulator
+checks in the exact-head workflow.
 
 Installable test artifacts use the existing public Wegert test signer at
 `isomorphismes/wegert@89dcfb840cec1a66ee04c7f7404954cbd6c09839`.
