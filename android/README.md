@@ -1,5 +1,16 @@
 # Android original Kleinian renderer
 
+Tap **M** at the top to open the Maskit view. The bottom slider selects
+the real part of μ from 0 to 2 in steps of 0.01. The blue marker tracks the
+parameter currently displayed. The amber mark tracks an update that is still
+being computed. Drag the picture to move the camera, or pinch to zoom. Tap
+**M** again to return to the two-trace view.
+
+The Maskit branch computes the cusped classifier in C and runs the orbit in
+GLSL ES. The two-trace view uses the Gulotta pipeline described below.
+See [the Maskit reference](../notes/maskit-reference.md) for the deployed
+source and numerical comparison.
+
 The current application renders the restored algorithm from
 `isomorphismes/kleinian-groups@117dc5f34353e98cfae2f12bf386db5862110d92`.
 `original_kleinian.c` builds the points and raster; `original_texture_renderer.c`
@@ -64,3 +75,9 @@ incidental pixel changes; PNG file-byte differences are not the visual oracle.
 These tests run on an x86_64 Android emulator. They do not establish that the
 ARMv7 APK behaves correctly on the physical MIRO A1, or establish update
 continuity on that device. Keep those acceptance boundaries open.
+
+The first charcoal run41991968076 passes host mathematics and the ARMv7 compiler
+but the old ARM64/x86 qualifier emits .base64 rejected by the retained NDK29.
+The promoted compiler stage addresses that concrete assembler boundary. All
+Fortify2, stack-protection, warnings, three-ABI, strict freestanding and decoded
+raster/trace-control tests are retained. Current consumer execution must rerun.
